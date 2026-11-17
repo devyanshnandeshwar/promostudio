@@ -16,8 +16,6 @@ services:
       - key: ANALYSIS_BUDGET_USD
         value: '0'
       - key: GROQ_FREE_PLAN_CONFIRMED
-        value: 'true'
-      - key: GROQ_API_KEY
-        sync: false
+        value: 'false'
       - key: RESULTS_RUN_DIRECTORY
         value: ''
