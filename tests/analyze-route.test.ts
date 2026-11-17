@@ -2,7 +2,7 @@ import {afterEach,expect,test} from "bun:test";
 import {readFile,readdir,rm,mkdir,writeFile,utimes} from "node:fs/promises";
 import {join} from "node:path";
 import {createShowFixture} from "./helpers/show-fixture";
-import {handleEpisodeUpload} from "../src/lib/upload";
+import {handleEpisodeUpload,handleScriptParse} from "../src/lib/upload";
 import {readUploadResponse,UploadEventSchema} from "../src/lib/upload-contract";
 import {MAX_SCRIPT_BYTES} from "../src/lib/contracts";
 const fixtures:Awaited<ReturnType<typeof createShowFixture>>[]=[];
@@ -77,4 +77,18 @@ test("a different process observes the persisted upload cooldown",async()=>{
   const fixture=await setup();await events(await handleEpisodeUpload(request(fixture.text),fixture.settings));const path=join(fixture.root,"upload-settings.json");await writeFile(path,JSON.stringify(fixture.settings));
   const worker=Bun.spawn([process.execPath,"tests/fixtures/upload-worker.ts",path,join(fixture.inputDirectory,"a.txt")],{stdout:"pipe",stderr:"pipe",env:{...process.env,KUKU_BATCH_TEST_KEY:"synthetic-batch-key"}});
   const [output,code]=await Promise.all([new Response(worker.stdout).text(),worker.exited]);expect(code).toBe(0);expect(output.trim()).toBe("429");expect(fixture.calls).toHaveLength(1);
+});
+
+test("parse checks a script without inference",async()=>{
+  const fixture=await setup();const parsed=await handleScriptParse(request(fixture.text),30_000);expect(parsed.status).toBe(200);expect(await parsed.json()).toMatchObject({title:"The Last Signal — Episode 1"});
+  const broken=await handleScriptParse(request(fixture.text.replace("00:08.00","00:99.00")),30_000);expect(broken.status).toBe(400);const body=await broken.json();expect(body.error.code).toBe("INVALID_SCRIPT");expect(body.error.message).toStartWith("Line ");
+  expect((await handleScriptParse(request(fixture.text,"a.txt","https://evil.example"),30_000)).status).toBe(403);expect((await handleScriptParse(request(fixture.text,"a.pdf"),30_000)).status).toBe(415);
+  expect(fixture.calls).toHaveLength(0);
+});
+
+test("an episode whose only suggestion fails a source rule still returns one clip, labelled and unranked",async()=>{
+  const fixture=await setup();fixture.template.candidates[0].cliffhanger.unresolved=false;
+  const last=(await events(await handleEpisodeUpload(request(fixture.text),fixture.settings))).at(-1);if(last?.event!=="result")throw new Error("Missing upload result");
+  const [clip,...rest]=last.outcome.results.candidates;
+  expect(rest).toHaveLength(0);expect(clip?.checkFailures).toEqual(["ENDING_RESOLVED"]);expect(clip?.shortlistRank).toBeNull();expect(clip?.episodeDurationMs).toBeGreaterThan(0);
 });

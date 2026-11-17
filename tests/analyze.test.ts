@@ -104,7 +104,7 @@ describe("source-resolved analysis", () => {
   });
 
   test("records empty successful suggestions without inventing a recommendation", () => {
-    expect(resolveSuggestions(fixture().episode,{candidates:[]})).toEqual({candidates:[],rejectedSuggestions:[]});
+    expect(resolveSuggestions(fixture().episode,{candidates:[]})).toEqual({candidates:[],rejectedSuggestions:[],drafts:[]});
   });
 
   test("derives emotional beat bounds from full evidence intervals, including overlapping camera coverage", () => {

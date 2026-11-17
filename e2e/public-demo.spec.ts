@@ -22,7 +22,7 @@ try{
   const result=await cli("run-code",`async page=>{
     const check=(value,message)=>{if(!value)throw new Error(message)};const errors=[];page.on('pageerror',error=>errors.push(error.message));
     await page.setViewportSize({width:1440,height:1050});
-    await page.getByRole('region',{name:'Public demo notice'}).waitFor();await page.getByRole('heading',{name:'Night Platform — Episode 1',exact:true}).waitFor();
+    await page.getByRole('heading',{level:1,name:'Find the moment. Make them watch.'}).waitFor();await page.getByRole('link',{name:'Open studio',exact:true}).first().click();await page.getByRole('region',{name:'Public demo notice'}).waitFor();await page.getByRole('heading',{name:'Night Platform — Episode 1',exact:true}).waitFor();
     check((await page.locator('footer').innerText()).includes('Public demo · Invented screenplay'),'Public footer incorrectly promises local-only privacy');
     check(await page.locator('.candidate-choice').count()===1,'Demo did not show its single recorded cut');
     check((await page.locator('body').innerText()).includes('Not human reviewed'),'Human review label missing');

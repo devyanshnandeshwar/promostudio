@@ -1,4 +1,4 @@
-# Kuku · Promo Studio
+# Promo Studio
 
 Phases 1–5 provide parsing, analysis, ranking and a local saved-results interface. Phase 6 adds single-episode uploads, live hosted analysis and raw-output exports. The prepared show remains provisional: 16/50 successful episode analyses, 34 failures, two retained cuts, no human approvals. Full-pack coverage, private-show comparison and deployment remain pending; see [verification](docs/verification.md).
 
@@ -11,7 +11,9 @@ bun install --frozen-lockfile
 bun run dev
 ```
 
-Open http://127.0.0.1:3000. Viewing prepared results needs no inference calls. Set `RESULTS_RUN_DIRECTORY` in `.env.local` to a saved run directory; no result data is embedded in the page. An unset path shows an empty state.
+Open http://127.0.0.1:3000 for the landing page, then choose **Open studio** (http://127.0.0.1:3000/studio). The studio opens blank: choose a show folder or one `.txt` episode, check which scripts parsed, then analyse all, a selection or one episode at a time. Results stay in the open tab only.
+
+To review a saved run, set `RESULTS_RUN_DIRECTORY` in `.env.local` and choose **Open saved show run** (http://127.0.0.1:3000/studio?run=saved). Viewing it needs no inference calls, and no result data is embedded in the page. An unset path shows an empty state.
 
 ```bash
 bun run typecheck
@@ -37,7 +39,7 @@ The browser check uses a temporary synthetic run and a production preview on por
 
 Open **Analyze a new episode**, choose one UTF-8 `.txt` screenplay, and select **Analyze episode**. Download the invented [Night Platform example](public/examples/night-platform.txt) to see the exact format. The same size, event and source-boundary rules apply: 256 KiB, 2,000 timed events, continuous 20–60-second cuts, no split dialogue and human review for flagged content. A valid script can yield zero candidates.
 
-The script is sent to Groq's hosted `openai/gpt-oss-120b`; model computation does not run on your GPU. The route requires `GROQ_API_KEY`, `GROQ_FREE_PLAN_CONFIRMED=true` and zero `ANALYSIS_BUDGET_USD`. Keep the key's project on Free Plan. The API cannot independently verify its billing tier or enforce an account-wide bill cap. There is no paid fallback.
+The script is sent to Google's `gemini-3.6-flash` through Gemini's OpenAI-compatible endpoint; model computation does not run on your GPU. The route requires `GEMINI_API_KEY`, `GEMINI_FREE_PLAN_CONFIRMED=true` and zero `ANALYSIS_BUDGET_USD`. Keep the key's project on the free tier. Earlier saved runs that used Groq's `openai/gpt-oss-120b` remain readable; new analysis never calls Groq. The API cannot independently verify its billing tier or enforce an account-wide bill cap. There is no paid fallback.
 
 Reading, validation and analysis states are explicit. Submit is disabled while active. A shared kernel lock permits one upload analysis per local store, with a persisted 60-second interval between starts. This works across processes sharing that filesystem; it is **not** a distributed/serverless rate limit. Linux `flock` is required. Hosting controls remain undecided.
 
@@ -102,16 +104,18 @@ Verification evidence and remaining dependencies: [docs/verification.md](docs/ve
 
 ## Analyze one episode (Phase 2)
 
-Create a hosted inference key at [Groq API Keys](https://console.groq.com/keys). Copy `.env.example` to `.env.local` yourself, then fill `GROQ_API_KEY`. For free-only operation, first confirm the key's project shows **Free Plan** under Groq Console → Settings → Billing, then set `GROQ_FREE_PLAN_CONFIRMED=true` and `ANALYSIS_BUDGET_USD=0`. This records your account confirmation; the API does not provide a per-request free-only switch. Keep that project on Free Plan. Paid-tier operation instead requires an explicit positive per-run allowance and no Free Plan flag. Never paste keys into chat, client code, or Git. Bun loads `.env.local` for the command. Gemini is not used in Phase 2; its separate [AI Studio key](https://aistudio.google.com/apikey) is for Phase 4.
+Create a key at [Google AI Studio](https://aistudio.google.com/apikey). Copy `.env.example` to `.env.local` yourself, then fill `GEMINI_API_KEY`. For free-only operation, first confirm the key's project is on the **Free Tier** in AI Studio, then set `GEMINI_FREE_PLAN_CONFIRMED=true` and `ANALYSIS_BUDGET_USD=0`. This records your account confirmation; the API does not provide a per-request free-only switch. Keep that project on Free Plan. Paid-tier operation instead requires an explicit positive per-run allowance and no Free Plan flag. Never paste keys into chat, client code, or Git. Bun loads `.env.local` for the command.
 
 ```bash
 bun run analyze:episode tests/fixtures/synthetic-episode.txt
 # Or pass one private episode's .txt path.
 ```
 
-The prepared connection uses Groq's hosted open-weight `openai/gpt-oss-120b` with strict JSON schema. It runs no model on your computer. Before using private scripts, review [Groq's data controls](https://console.groq.com/docs/your-data): inference retention has exceptions for reliability/abuse monitoring, and organization admins can enable Zero Data Retention. Account settings are not verified by this repository.
+The connection uses Gemini with a JSON schema. Gemini refuses schemas whose length and number bounds create too many decoding states, so those bounds are dropped from the copy sent to Gemini; every reply is still validated against the full schema locally. It runs no model on your computer. Before using private scripts, review the [Gemini API terms](https://ai.google.dev/gemini-api/terms): content sent to unpaid services may be used by Google to improve its products. Account settings are not verified by this repository.
 
 The model proposes compact event aliases and clip boundaries; code maps them to original source IDs, times, and verbatim evidence. Emotional beat times are derived from the full interval of their referenced source events, removing a redundant model timing choice. Invalid durations, references, emotional evidence outside the clip, dialogue cuts, hooks outside the first three seconds, or missing ending evidence are rejected with reasons. Sexual/suggestive candidates remain visible with `eligibility: needs_review`; no automatic approval is issued. Anchored editorial scores are not engagement probabilities.
+
+A rejected suggestion whose problem is its boundaries (for example, ending at the start of its own cliffhanger event, or splitting a line) is widened to whole events covering everything it cites, then checked again; `window-<n>-repairs.json` records each repair. A repaired cut still goes through the clip-only assessment below, so its final text and scores come from that interval alone. If an episode still has no accepted cut, the studio shows its highest-scoring buildable suggestion as an **unverified clip** labelled with the rules it failed. It is never ranked or shortlisted.
 
 Valid proposals receive a clip-only assessment without the synopsis, continuity notes, neighboring events, or draft narrative claims. It authors every final explanation, reveal, rubric score, and emotional interpretation from that interval, then code revalidates the evidence. This prevents directly copying a full-episode draft's out-of-clip reveal into the final record. Context notes remain inspectable; the anchored clarity score is the eligibility gate. A cut splitting an action/camera/sound event is conservatively rejected: its prose cannot be partitioned reliably, and omitting it could hide important context. This can reduce the number of recommendations. Both character emotion and possible viewer response are interpretations. All final candidates require editorial inspection; they are not video-verified edits.
 
@@ -120,7 +124,7 @@ Confirmed Free Plan generation uses 100-second windows with 60-second overlap, e
 Each run writes a new private `runs/episodes/<uuid>/` directory:
 
 - Original parsed episode and sanitized run configuration, hashes, prompt/schema versions.
-- Request bodies without authorization headers, unedited HTTP response bodies, quota metadata, and recorded errors. Groq sometimes returns a valid singleton candidate while rejecting the requested outer batch container; a fully schema-validated singleton can be decoded to a one-item batch, with a separate `normalized-<attempt>.json` artifact. No candidate content is invented. Other malformed output gets at most one hosted repair with its own request/response; originals are never overwritten.
+- Request bodies without authorization headers, unedited HTTP response bodies, quota metadata, and recorded errors. The provider sometimes returns a valid singleton candidate while rejecting the requested outer batch container; a fully schema-validated singleton can be decoded to a one-item batch, with a separate `normalized-<attempt>.json` artifact. No candidate content is invented. Other malformed output gets at most one hosted repair with its own request/response; originals are never overwritten.
 - Suggestions, separate clip-only assessments, accepted candidates, rejected suggestions/reasons, token usage where returned, estimated cost, and final status.
 
 The local CLI deadline defaults to 60 seconds, or 10 minutes on confirmed Free Plan; `ANALYSIS_TIMEOUT_MS` overrides it. These are not verified hosting timeouts. Free Plan waits for the provider's advertised token reset between calls, so one episode can take minutes. Transport retries are limited to two across the entire episode run. Only one hosted structured-output repair is allowed across all calls. Responses are capped at 4,096 output tokens. No analysis tools are provided to the model. Context overflow is rejected using a conservative UTF-8 byte bound rather than truncating input.

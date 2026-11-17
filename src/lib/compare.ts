@@ -9,7 +9,8 @@ import {parseEpisode} from "./parse-script";
 import {atomicJson, lockRun, readAttemptResult, readShowRun, readSource, sha256, ShowReportSchema} from "./show-run";
 
 export const GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/interactions";
-export const GEMINI_MODEL = "gemini-3.6-flash";
+import {GEMINI_MODEL} from "./model";
+export {GEMINI_MODEL};
 export const COMPARISON_VERSION = "gemini-clip-review-v3";
 export const GeminiConfigSchema = z.strictObject({
   endpoint: z.url().refine(value => {

@@ -1,0 +1,75 @@
+{
+  "episodeId": "episode-b3c88fa67d4ed6b7e44239e52df182a27704c64ca2a939d1cd847d62f60105a0",
+  "start": {
+    "eventId": "event-1",
+    "edge": "start"
+  },
+  "end": {
+    "eventId": "event-7",
+    "edge": "end"
+  },
+  "hook": {
+    "eventIds": [
+      "event-1"
+    ],
+    "explanation": "The sign changing to 'EVACUATE' on an empty platform instantly sets up a high-stakes, eerie situation within the first two seconds."
+  },
+  "cliffhanger": {
+    "eventIds": [
+      "event-6",
+      "event-7"
+    ],
+    "explanation": "The radio cuts off mid-warning right as the locked cabinet clicks open behind Leena, leaving the nature of the threat immediately unresolved.",
+    "unresolved": true
+  },
+  "evidenceEventIds": [
+    "event-1",
+    "event-2",
+    "event-3",
+    "event-4",
+    "event-5",
+    "event-6",
+    "event-7"
+  ],
+  "emotionalBeats": [
+    {
+      "characterEmotion": "Confusion and suspicion",
+      "viewerResponse": "Intrigue and mild unease",
+      "explanation": "Leena questions why a train has returned after hours as eerie signs and knocks occur.",
+      "evidenceEventIds": [
+        "event-2",
+        "event-3"
+      ]
+    },
+    {
+      "characterEmotion": "Escalating dread",
+      "viewerResponse": "Heightened tension and suspense",
+      "explanation": "Finding her name on a ticket dated tomorrow and receiving a panicked warning over the radio escalates her fear.",
+      "evidenceEventIds": [
+        "event-4",
+        "event-5",
+        "event-6"
+      ]
+    }
+  ],
+  "scores": {
+    "hook": 3,
+    "cliffhanger": 4,
+    "standaloneClarity": 4,
+    "emotionalProgression": 3,
+    "pacing": 4
+  },
+  "standaloneExplanation": "The sequence establishes the setting, protagonist, weird phenomenon, and immediate danger entirely within the 32-second clip without requiring outside narrative context.",
+  "unsupportedContext": [],
+  "rationale": "This 32-second continuous window captures a complete dramatic arc with a clear starting hook, mounting eerie clues, and a sudden high-tension cliffhanger.",
+  "audienceAppeal": "Appeals strongly to fans of sci-fi, horror, and mystery thrillers who enjoy tense atmospheric suspense and unexpected threats.",
+  "reveal": {
+    "revealed": "None",
+    "remainingQuestion": "Who issued the ticket bearing Leena's name for tomorrow, and what is about to emerge from the opening cabinet?",
+    "requiresOutsideContext": false
+  },
+  "contentFlags": {
+    "sexualOrSuggestive": false,
+    "other": []
+  }
+}

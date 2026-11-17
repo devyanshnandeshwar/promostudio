@@ -2,9 +2,9 @@ import {randomUUID} from "node:crypto";
 import {mkdir,readFile,readdir,rm,stat} from "node:fs/promises";
 import {join,resolve} from "node:path";
 import {z} from "zod";
-import {analyzeEpisode} from "./analyze";
+import {analyzeEpisode,fallbackCandidate} from "./analyze";
 import {MAX_SCRIPT_BYTES,type Episode,type EpisodeAnalysis} from "./contracts";
-import {ModelConfigSchema,PROMPT_VERSION,SCHEMA_VERSION,type ModelConfig} from "./model";
+import {ModelConfigSchema,PROMPT_VERSION,providerFor,SCHEMA_VERSION,type ModelConfig} from "./model";
 import {parseEpisode,ScriptParseError} from "./parse-script";
 import {rankCandidates} from "./rank";
 import {isLocalResultsRequest} from "./results";
@@ -41,8 +41,10 @@ async function boundedForm(request:Request,bodyTimeoutMs:number){
 
 async function exportOutcome(episode:Episode,analysis:EpisodeAnalysis,config:ModelConfig,directory:string):Promise<UploadOutcome>{
   const shortlist=analysis.status==="succeeded"?rankCandidates(analysis.candidates,[],10):[];const reportId=randomUUID();
+  // Every analysed episode shows a clip: when none passed, the best rejected one, labelled with why it failed.
+  const fallback=analysis.candidates.length?null:fallbackCandidate(episode,analysis.rejectedSuggestions);
   const results=ResultsSchema.parse({version:"results-v1",runId:analysis.runId,reportId,generatedAt:new Date().toISOString(),showTitle:episode.title,rankingStatus:analysis.status==="succeeded"?"final":"incomplete",coverage:{total:1,succeeded:analysis.status==="succeeded"?1:0,failed:analysis.status==="failed"?1:0,pending:0},model:config.model,promptVersion:PROMPT_VERSION,
-    candidates:analysis.candidates.map(candidate=>{const rank=shortlist.findIndex(item=>item.id===candidate.id);return {...candidate,episodeTitle:episode.title,clipEvents:episode.events.filter(event=>candidate.sourceEventIds.includes(event.id)),review:null,shortlistRank:rank<0?null:rank+1};}),failures:analysis.status==="failed"?[{episode:episode.title,code:analysis.error.code}]:[]});
+    candidates:[...analysis.candidates.map(candidate=>({candidate,checkFailures:undefined as string[]|undefined})),...(fallback?[{candidate:fallback.candidate,checkFailures:fallback.reasons}]:[])].map(({candidate,checkFailures})=>{const rank=shortlist.findIndex(item=>item.id===candidate.id);return {...candidate,episodeTitle:episode.title,episodeDurationMs:episode.durationMs,clipEvents:episode.events.filter(event=>candidate.sourceEventIds.includes(event.id)),review:null,shortlistRank:rank<0?null:rank+1,...(checkFailures?{checkFailures}:{})};}),failures:analysis.status==="failed"?[{episode:episode.title,code:analysis.error.code}]:[]});
   await atomicJson(join(directory,`review-${reportId}.json`),results);
   const files:{name:string;content:string}[]=[];
   for(const name of (await readdir(analysis.artifactDirectory)).sort()){
@@ -51,10 +53,22 @@ async function exportOutcome(episode:Episode,analysis:EpisodeAnalysis,config:Mod
   }
   const {artifactDirectory:_privatePath,...safeAnalysis}=analysis;files.push({name:"result.json",content:JSON.stringify(safeAnalysis,null,2)});
   const {outputDirectory:_privateDirectory,apiKeyEnv:_keyReference,...safeConfig}=config;
-  files.unshift({name:"manifest.json",content:JSON.stringify({runId:analysis.runId,provider:"groq",promptVersion:PROMPT_VERSION,schemaVersion:SCHEMA_VERSION,sourceHash:episode.sourceHash,configuration:safeConfig},null,2)});
-  const archive=UploadArchiveSchema.parse({version:"upload-export-v1",provider:"groq",runId:analysis.runId,episodeId:episode.id,model:config.model,promptVersion:PROMPT_VERSION,schemaVersion:SCHEMA_VERSION,sourceHash:episode.sourceHash,files});
-  const messages:Record<string,string>={RATE_LIMITED:"Groq's Free Plan quota is exhausted. Wait for its quota to reset, then retry.",AUTHENTICATION:"Groq rejected the configured API key. Check the server key before retrying.",NETWORK_ERROR:"The inference provider could not be reached. Check the connection and try again.",TIMEOUT:"The analysis exceeded its time limit. Try a shorter episode after checking provider availability.",CONTEXT_LIMIT:"This script is too dense for the model context limit. Try a shorter episode.",WINDOW_LIMIT:"The timeline is too long for one bounded analysis. Upload a shorter single episode.",INVALID_STRUCTURED_OUTPUT:"The model did not return a valid assessment. Its original output is available for download; you can retry."};
+  files.unshift({name:"manifest.json",content:JSON.stringify({runId:analysis.runId,provider:providerFor(config.model),promptVersion:PROMPT_VERSION,schemaVersion:SCHEMA_VERSION,sourceHash:episode.sourceHash,configuration:safeConfig},null,2)});
+  const archive=UploadArchiveSchema.parse({version:"upload-export-v1",provider:providerFor(config.model),runId:analysis.runId,episodeId:episode.id,model:config.model,promptVersion:PROMPT_VERSION,schemaVersion:SCHEMA_VERSION,sourceHash:episode.sourceHash,files});
+  const messages:Record<string,string>={RATE_LIMITED:"The Gemini free-tier quota is used up. Wait for it to reset, then retry.",AUTHENTICATION:"Gemini rejected the configured API key. Check the server key before retrying.",NETWORK_ERROR:"The inference provider could not be reached. Check the connection and try again.",TIMEOUT:"The analysis exceeded its time limit. Try a shorter episode after checking provider availability.",CONTEXT_LIMIT:"This script is too dense for the model context limit. Try a shorter episode.",WINDOW_LIMIT:"The timeline is too long for one bounded analysis. Upload a shorter single episode.",INVALID_STRUCTURED_OUTPUT:"The model did not return a valid assessment. Its original output is available for download; you can retry."};
   return UploadOutcomeSchema.parse({status:analysis.status,results,archive,error:analysis.status==="failed"?{code:analysis.error.code,message:messages[analysis.error.code]??"The provider could not complete this analysis. Download its output for inspection, then retry."}:null});
+}
+
+function inputFailure(error:unknown):Response{
+  if(error instanceof InputError)return failure(error.status,error.code,error.message);
+  if(error instanceof ScriptParseError)return failure(400,"INVALID_SCRIPT",error.diagnostics.slice(0,3).map(item=>`Line ${item.line}: ${item.message}`).join(" "));
+  return failure(400,"UPLOAD_READ","The upload could not be read or validated. Check the example format and try again.");
+}
+
+export async function handleScriptParse(request:Request,bodyTimeoutMs:number):Promise<Response>{
+  if(!isLocalResultsRequest(request))return failure(403,"ACCESS_DENIED","Open the studio from the configured app address.");
+  try{const file=await boundedForm(request,bodyTimeoutMs);const episode=parseEpisode(file.text,file.fileName);return Response.json({title:episode.title,events:episode.events.length},{headers});}
+  catch(error){return inputFailure(error);}
 }
 
 export async function handleEpisodeUpload(request:Request,settings:{rootDirectory:string;config:ModelConfig;cooldownMs:number;bodyTimeoutMs:number;publicDemo?:{origin:string;script:string}}):Promise<Response>{
@@ -65,9 +79,9 @@ export async function handleEpisodeUpload(request:Request,settings:{rootDirector
     if(settings.publicDemo&&file.text!==settings.publicDemo.script)return failure(400,"PUBLIC_EXAMPLE_ONLY","This public demo accepts only the unchanged Night Platform example. Download it from the form; use the local app for other scripts.");
     episode=parseEpisode(file.text,`upload/${randomUUID()}/${settings.publicDemo?"night-platform.txt":file.fileName}`);
     const parsed=ModelConfigSchema.safeParse(settings.config);
-    if(!parsed.success||!parsed.data.freePlanConfirmed||parsed.data.spendingLimitUsd!==0)return failure(503,"FREE_PLAN_REQUIRED","Live uploads require the confirmed Groq Free Plan and zero paid allowance. Paid inference is disabled.");
-    config=parsed.data;if(!process.env[config.apiKeyEnv]?.trim())return failure(503,"MISSING_CREDENTIAL","The server's Groq API key is missing. Configure it before starting an analysis.");
-  }catch(error){if(error instanceof InputError)return failure(error.status,error.code,error.message);if(error instanceof ScriptParseError)return failure(400,"INVALID_SCRIPT",error.diagnostics.slice(0,3).map(item=>`Line ${item.line}: ${item.message}`).join(" "));return failure(400,"UPLOAD_READ","The upload could not be read or validated. Check the example format and try again.");}
+    if(!parsed.success||!parsed.data.freePlanConfirmed||parsed.data.spendingLimitUsd!==0)return failure(503,"FREE_PLAN_REQUIRED","Live uploads require the confirmed Gemini free tier and zero paid allowance. Paid inference is disabled.");
+    config=parsed.data;if(!process.env[config.apiKeyEnv]?.trim())return failure(503,"MISSING_CREDENTIAL","The server's Gemini API key is missing. Configure it before starting an analysis.");
+  }catch(error){return inputFailure(error);}
   const root=resolve(settings.rootDirectory);try{await mkdir(root,{recursive:true,mode:0o700});}catch{return failure(503,"UPLOAD_STORAGE","The private upload store is unavailable. Check local disk access before retrying.");}
   let release:()=>Promise<void>;try{release=await lockRun(root);}catch{return failure(409,"UPLOAD_BUSY","Another episode is being analyzed. Wait for it to finish before starting another.");}
   const directory=join(root,randomUUID());

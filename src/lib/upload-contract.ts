@@ -3,7 +3,7 @@ import {ResultsSchema} from "./results-contract";
 
 export const UPLOAD_TIMEOUT_MS=540_000;
 export const UploadErrorSchema=z.object({code:z.string(),message:z.string()});
-export const UploadArchiveSchema=z.object({version:z.literal("upload-export-v1"),provider:z.literal("groq"),runId:z.string(),episodeId:z.string(),model:z.string(),promptVersion:z.string(),schemaVersion:z.string(),sourceHash:z.string(),files:z.array(z.object({name:z.string(),content:z.string()}))});
+export const UploadArchiveSchema=z.object({version:z.literal("upload-export-v1"),provider:z.enum(["groq","google"]),runId:z.string(),episodeId:z.string(),model:z.string(),promptVersion:z.string(),schemaVersion:z.string(),sourceHash:z.string(),files:z.array(z.object({name:z.string(),content:z.string()}))});
 const outcome={results:ResultsSchema,archive:UploadArchiveSchema};
 export const UploadOutcomeSchema=z.discriminatedUnion("status",[
   z.object({...outcome,status:z.literal("succeeded"),error:z.null()}),

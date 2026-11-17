@@ -109,8 +109,16 @@ export async function analyzeEpisode(episodeInput: Episode, context: { storyCont
       const qualified = {candidates: batch.candidates.map((candidate) => qualifyCandidate(candidate, aliases))};
       qualifiedSuggestions.push(...qualified.candidates);
       const resolved = resolveSuggestions(episode, qualified);
-      rejectedSuggestions.push(...resolved.rejectedSuggestions.map((rejection) => ({...rejection, index: rejection.index + offset})));
-      for (const proposal of resolved.candidates) {
+      // A repaired cut still goes through the blind review below, which rewrites its text from the clip alone.
+      const repaired = resolved.rejectedSuggestions.flatMap((rejection) => {
+        const parsed = CandidateSuggestionSchema.safeParse(rejection.suggestion);
+        const fixed = parsed.success ? repairSuggestion(episode, parsed.data, window) : null;
+        const candidate = fixed ? resolveSuggestions(episode, {candidates: [fixed]}).candidates[0] : undefined;
+        return candidate ? [{rejection, candidate: {...candidate, suggestionIndex: rejection.index}}] : [];
+      });
+      if (repaired.length) await run.save(`window-${windowIndex}-repairs.json`, repaired.map(({rejection, candidate}) => ({index: rejection.index + offset, reasons: rejection.reasons, segment: candidate.segment})));
+      rejectedSuggestions.push(...resolved.rejectedSuggestions.filter((rejection) => !repaired.some((item) => item.rejection === rejection)).map((rejection) => ({...rejection, index: rejection.index + offset})));
+      for (const proposal of [...resolved.candidates, ...repaired.map((item) => item.candidate)]) {
         const candidate = {...proposal, suggestionIndex: proposal.suggestionIndex + offset};
         const outside = candidate.segment.startMs < window.startMs || candidate.segment.endMs > window.endMs;
         if (outside || seen.has(candidate.id)) {
@@ -142,11 +150,12 @@ export async function analyzeEpisode(episodeInput: Episode, context: { storyCont
   return validated;
 }
 
-export function resolveSuggestions(episode: Episode, value: unknown): { candidates: PromoCandidate[]; rejectedSuggestions: RejectedSuggestion[] } {
+export function resolveSuggestions(episode: Episode, value: unknown): { candidates: PromoCandidate[]; rejectedSuggestions: RejectedSuggestion[]; drafts: PromoCandidate[] } {
   const batch = z.strictObject({ candidates: z.array(z.unknown()).max(8) }).parse(value);
   const events = new Map(episode.events.map((event) => [event.id, event]));
   const candidates: PromoCandidate[] = [];
   const rejectedSuggestions: RejectedSuggestion[] = [];
+  const drafts: PromoCandidate[] = [];
   for (const [index, raw] of batch.candidates.entries()) {
     const parsed = CandidateSuggestionSchema.safeParse(raw);
     if (!parsed.success) {
@@ -196,22 +205,67 @@ export function resolveSuggestions(episode: Episode, value: unknown): { candidat
       if (beatStart < startMs || beatEnd > endMs || beatEnd <= beatStart) reasons.add("BEAT_OUTSIDE_CLIP");
       return { ...beat, startMs: beatStart, endMs: beatEnd };
     });
-    if (reasons.size || !start || !end) {
-      rejectedSuggestions.push({ index, suggestion: raw, reasons: [...reasons] });
-      continue;
-    }
     const { start: _start, end: _end, ...rest } = suggestion;
-    candidates.push(PromoCandidateSchema.parse({
+    const build = () => ({
       ...rest,
       suggestionIndex: index,
       id: `promo-${createHash("sha256").update(`${episode.id}\0${startMs}\0${endMs}`).digest("hex")}`,
-      segment: { startMs, endMs, startTimestamp: start.timestamp, endTimestamp: end.timestamp },
+      segment: { startMs, endMs, startTimestamp: start?.timestamp ?? "", endTimestamp: end?.timestamp ?? "" },
       durationMs, emotionalBeats,
       sourceEventIds: episode.events.filter((event) => event.startMs < endMs && event.endMs > startMs).map((event) => event.id),
       evidence: episode.events.filter((event) => evidenceIds.has(event.id)),
       scoreTotal: Object.values(suggestion.scores).reduce((total, score) => total + score, 0),
       eligibility: suggestion.contentFlags.sexualOrSuggestive ? "needs_review" : "eligible",
-    }));
+    });
+    if (reasons.size || !start || !end) {
+      rejectedSuggestions.push({ index, suggestion: raw, reasons: [...reasons] });
+      const draft = start && end ? PromoCandidateSchema.safeParse(build()) : undefined;
+      if (draft?.success) drafts.push(draft.data);
+      continue;
+    }
+    candidates.push(PromoCandidateSchema.parse(build()));
   }
-  return { candidates, rejectedSuggestions };
+  return { candidates, rejectedSuggestions, drafts };
+}
+
+// Widen a rejected suggestion to whole events that cover its own cited evidence, so a cut that
+// clipped its own cliffhanger or split a line can be re-checked. Null when that cannot fit 20–60 s in the window.
+export function repairSuggestion(episode: Episode, suggestion: CandidateSuggestion, window: {startMs: number; endMs: number}): CandidateSuggestion | null {
+  const events = new Map(episode.events.map((event) => [event.id, event]));
+  const edge = (reference: {eventId: string; edge: "start" | "end"}) => { const event = events.get(reference.eventId); return event && (reference.edge === "start" ? event.startMs : event.endMs); };
+  const cited = [...suggestion.evidenceEventIds, ...suggestion.hook.eventIds, ...suggestion.cliffhanger.eventIds, ...suggestion.emotionalBeats.flatMap((beat) => beat.evidenceEventIds)].map((id) => events.get(id));
+  let startMs = edge(suggestion.start);
+  let endMs = edge(suggestion.end);
+  if (startMs === undefined || endMs === undefined || cited.some((event) => !event)) return null;
+  startMs = Math.min(startMs, ...cited.map((event) => event!.startMs));
+  endMs = Math.max(endMs, ...cited.map((event) => event!.endMs));
+  const settle = () => { for (let changed = true; changed;) { changed = false; for (const event of episode.events) {
+    if (event.startMs < startMs! && event.endMs > startMs!) { startMs = event.startMs; changed = true; }
+    if (event.startMs < endMs! && event.endMs > endMs!) { endMs = event.endMs; changed = true; }
+  } } };
+  settle();
+  for (const event of episode.events) { if (endMs - startMs >= 20_000) break; if (event.startMs >= endMs) { endMs = event.endMs; settle(); } }
+  if (endMs - startMs < 20_000 || endMs - startMs > 60_000 || startMs < window.startMs || endMs > window.endMs) return null;
+  const first = episode.events.find((event) => event.startMs === startMs);
+  const last = episode.events.find((event) => event.endMs === endMs);
+  return first && last ? {...suggestion, start: {eventId: first.id, edge: "start"}, end: {eventId: last.id, edge: "end"}} : null;
+}
+
+// Last resort so every analysed episode still shows a clip: the best rejected suggestion that can be timed
+// from source events, with the reasons it failed. Callers must label it as unverified and never rank it.
+export function fallbackCandidate(episode: Episode, rejected: RejectedSuggestion[]): {candidate: PromoCandidate; reasons: string[]} | null {
+  const options = rejected.flatMap(({suggestion, reasons}) => {
+    const promo = PromoCandidateSchema.safeParse(suggestion);
+    if (promo.success) return [{candidate: promo.data, reasons}];
+    const parsed = CandidateSuggestionSchema.safeParse(suggestion);
+    if (!parsed.success) return [];
+    for (const option of [parsed.data, repairSuggestion(episode, parsed.data, {startMs: 0, endMs: episode.durationMs})]) {
+      if (!option) continue;
+      const resolved = resolveSuggestions(episode, {candidates: [option]});
+      if (resolved.candidates[0]) return [{candidate: resolved.candidates[0], reasons}];
+      if (resolved.drafts[0]) return [{candidate: resolved.drafts[0], reasons: resolved.rejectedSuggestions[0]?.reasons ?? reasons}];
+    }
+    return [];
+  });
+  return options.sort((a, b) => b.candidate.scoreTotal - a.candidate.scoreTotal || a.reasons.length - b.reasons.length)[0] ?? null;
 }

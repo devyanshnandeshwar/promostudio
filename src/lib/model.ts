@@ -6,6 +6,9 @@ import { z } from "zod";
 import type { ProviderFailure } from "./contracts";
 
 export const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
+// Gemini's OpenAI-compatible endpoint keeps the same request and response envelope.
+export const GEMINI_CHAT_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+export const GEMINI_MODEL = "gemini-3.6-flash";
 export const PROMPT_VERSION = "promo-v7";
 export const SCHEMA_VERSION = "promo-v3";
 export const MAX_OUTPUT_TOKENS = 4_096;
@@ -17,7 +20,8 @@ export const ModelConfigSchema = z.strictObject({
     return !url.username && !url.password && !url.search && !url.hash &&
       (url.protocol === "https:" || (url.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)));
   }, "Use HTTPS without URL credentials; HTTP is allowed only for loopback protocol tests."),
-  model: z.literal("openai/gpt-oss-120b"),
+  // gpt-oss stays readable for saved Groq runs; new analyses use Gemini.
+  model: z.enum(["openai/gpt-oss-120b", GEMINI_MODEL]),
   apiKeyEnv: z.string().regex(/^[A-Z_][A-Z0-9_]*$/),
   timeoutMs: z.number().int().min(50).max(600_000),
   retryLimit: z.number().int().min(0).max(2),
@@ -33,6 +37,16 @@ const envelopeSchema = z.object({
   choices: z.array(z.object({message: z.object({content: z.string().nullable()}),finish_reason: z.string().nullable()})).min(1),
   usage: z.object({prompt_tokens: z.number().int().nonnegative(), completion_tokens: z.number().int().nonnegative()}).optional(),
 });
+
+export const providerFor = (model: string) => model.startsWith("gemini") ? "google" as const : "groq" as const;
+
+// Gemini refuses schemas whose bounds make too many decoding states; zod still validates every bound on the reply.
+const looseKeys = new Set(["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength", "minItems", "maxItems", "pattern", "format"]);
+function looseSchema(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(looseSchema);
+  if (!value || typeof value !== "object") return value;
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !looseKeys.has(key)).map(([key, item]) => [key, key === "properties" || key === "definitions" ? Object.fromEntries(Object.entries(item as object).map(([name, child]) => [name, looseSchema(child)])) : looseSchema(item)]));
+}
 
 export class ModelError extends Error {
   constructor(readonly code: string, message: string) { super(message); this.name = "ModelError"; }
@@ -73,7 +87,7 @@ export class HostedModelRun {
     await mkdir(resolve(config.outputDirectory), { recursive: true });
     await mkdir(run.artifactDirectory);
     await run.save("manifest.json", {
-      runId: run.id, provider: "groq", model: config.model,
+      runId: run.id, provider: providerFor(config.model), model: config.model,
       promptVersion: PROMPT_VERSION, schemaVersion: SCHEMA_VERSION,
       startedAt: new Date(run.startedAt).toISOString(),
       config, configHash: createHash("sha256").update(JSON.stringify(config)).digest("hex"),
@@ -128,7 +142,7 @@ export class HostedModelRun {
     if (!key?.trim()) throw this.fail("MISSING_CREDENTIAL", `Set ${this.config.apiKeyEnv} on the server before analysis.`);
     const body = {
       model: this.config.model, messages: schemaMessages, max_completion_tokens: MAX_OUTPUT_TOKENS, reasoning_effort: "low",
-      response_format: { type: "json_schema", json_schema: {name: "promo_analysis", strict: true, schema: z.toJSONSchema(schema, {target: "draft-7"})} },
+      response_format: { type: "json_schema", json_schema: {name: "promo_analysis", strict: true, schema: providerFor(this.config.model) === "google" ? looseSchema(z.toJSONSchema(schema, {target: "draft-7"})) : z.toJSONSchema(schema, {target: "draft-7"})} },
     };
     const encoded = JSON.stringify(body);
     // UTF-8 bytes plus framing overestimate text tokens; no tokenizer dependency or silent truncation.
@@ -206,7 +220,7 @@ export class HostedModelRun {
         this.usage.completionTokens += decoded.usage.completion_tokens;
         this.usage.estimatedCostUsd += (decoded.usage.prompt_tokens * 0.15 + decoded.usage.completion_tokens * 0.60) / 1_000_000 - reservedCost;
       } else this.usage.requestsWithoutUsage++;
-      if (decoded.model && decoded.model !== this.config.model) throw this.fail("MODEL_MISMATCH", "The provider returned a different model than requested.");
+      if (decoded.model && decoded.model.replace(/^models\//, "") !== this.config.model) throw this.fail("MODEL_MISMATCH", "The provider returned a different model than requested.");
       const choice = decoded.choices[0];
       if (!choice || choice.message.content === null) throw this.fail("MODEL_REFUSAL", "The provider returned no analysis content.");
       if (choice.finish_reason !== "stop") throw this.fail("INCOMPLETE_OUTPUT", "The provider did not finish its structured response normally.");

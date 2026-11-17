@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "arial",
+        "createdAt": "2026-11-16T15:43:13.275Z",
+        "reason": "Agent decision: Phase 1 deliberately uses installed system fonts for a dependency-free, offline-capable synthetic app shell; Georgia provides editorial contrast."
+      }
+    ]
+  }
+}
