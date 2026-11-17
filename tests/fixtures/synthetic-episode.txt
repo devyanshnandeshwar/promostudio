@@ -1,0 +1,42 @@
+EPISODE NUMBER: The Last Signal — Episode 1
+EPISODE LOGLINE: A night operator receives a transmission from a station that went silent years ago.
+CONTINUITY NOTES: Synthetic screenplay written for parser testing and the app preview.
+
+--- SCRIPT START ---
+
+SCENE 01
+Scene heading: INT. RADIO STATION – NIGHT
+Scene start: 00:00.00
+Scene end: 00:30.00
+
+Actions and dialogue:
+
+**CAMERA:**
+Start: (00:00.00) | End: (00:08.00)
+The console lights up in an otherwise empty radio station.
+
+**MARA (Startled):**
+Start: (00:00.50) | End: (00:02.80)
+"That station has been silent for ten years."
+
+**SOUND FX:**
+Start: (00:02.00) | End: (00:06.00)
+Three deliberate knocks break through the static.
+
+**ACTION:**
+Start: (00:06.00) | End: (00:15.125)
+Mara finds her own name in the transmission log, dated tomorrow.
+
+**MARA (Uneasy):**
+Start: (00:16.00) | End: (00:22.00)
+"Who is sending this?"
+
+**VOICE (Urgent):**
+Start: (00:25.00) | End: (00:29.50)
+"Whatever you do, don't open the—"
+
+**ACTION:**
+Start: (00:29.50) | End: (00:30.00)
+The door handle begins to turn.
+
+--- SCRIPT END ---

@@ -1,0 +1,317 @@
+{
+  "version": "results-v1",
+  "runId": "88f34581-1e02-4ebb-b218-b5165515b402",
+  "reportId": "92441c3c-2d42-43e3-92dd-b580c1930404",
+  "generatedAt": "2026-11-17T16:08:16.016Z",
+  "showTitle": "Night Platform — Episode 1",
+  "rankingStatus": "final",
+  "coverage": {
+    "total": 1,
+    "succeeded": 1,
+    "failed": 0,
+    "pending": 0
+  },
+  "model": "openai/gpt-oss-120b",
+  "promptVersion": "promo-v7",
+  "candidates": [
+    {
+      "episodeId": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2",
+      "hook": {
+        "eventIds": [
+          "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-1"
+        ],
+        "explanation": "The platform display flashes “EVACUATE” within the first two seconds, instantly creating a specific, urgent situation that sparks curiosity."
+      },
+      "cliffhanger": {
+        "eventIds": [
+          "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-6",
+          "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-7"
+        ],
+        "explanation": "The radio warning is cut off just as the locked cabinet clicks open, leaving the viewer unsure what—or who—is behind it.",
+        "unresolved": true
+      },
+      "evidenceEventIds": [
+        "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-1",
+        "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-2",
+        "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-3",
+        "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-4",
+        "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-5",
+        "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-6",
+        "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-7"
+      ],
+      "scores": {
+        "hook": 3,
+        "cliffhanger": 3,
+        "standaloneClarity": 3,
+        "emotionalProgression": 3,
+        "pacing": 3
+      },
+      "standaloneExplanation": "A lone employee, Leena, is told to evacuate, discovers a ticket with her name, contacts control, receives a fragmented warning, and then a mysterious cabinet opens. The central mystery (who is there and why) is clear without needing prior knowledge.",
+      "unsupportedContext": [
+        "Who or what is “Control” that Leena contacts",
+        "Why the platform is being evacuated",
+        "Why a ticket bearing Leena’s name appears out of nowhere",
+        "What the urgent radio message is trying to prevent"
+      ],
+      "rationale": "The clip builds a self‑contained mystery: an evacuation alert, a personal ticket, a fragmented warning, and a suddenly opening cabinet. Each beat escalates stakes, delivering a clear hook, a strong unresolved ending, and an emotional arc that moves from confusion to dread, making it effective as a short promotional teaser.",
+      "audienceAppeal": "The rapid succession of ominous signs—an evacuation alert, a mysterious ticket, a frantic radio cut‑off, and a cabinet that suddenly opens—creates a high‑tension, mystery‑driven moment that will hook viewers who love suspense and want to know what hidden danger lies behind the locked door.",
+      "reveal": {
+        "revealed": "The locked cabinet clicks open behind Leena.",
+        "remainingQuestion": "What is inside the cabinet and who (or what) is threatening Leena?",
+        "requiresOutsideContext": false
+      },
+      "contentFlags": {
+        "sexualOrSuggestive": false,
+        "other": []
+      },
+      "id": "promo-9b33f18b30a371b74913a4c60722d688b443d236f0bc7d883fbfdeef73629b8a",
+      "suggestionIndex": 0,
+      "segment": {
+        "startMs": 0,
+        "endMs": 32000,
+        "startTimestamp": "00:00.000",
+        "endTimestamp": "00:32.000"
+      },
+      "durationMs": 32000,
+      "sourceEventIds": [
+        "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-1",
+        "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-2",
+        "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-3",
+        "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-4",
+        "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-5",
+        "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-6",
+        "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-7"
+      ],
+      "evidence": [
+        {
+          "id": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-1",
+          "sceneId": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:scene-01",
+          "label": "ACTION",
+          "text": "The empty platform display changes to \"EVACUATE\".",
+          "sourceLine": 14,
+          "startMs": 0,
+          "endMs": 2000,
+          "startTimestamp": "00:00.000",
+          "endTimestamp": "00:02.000",
+          "kind": "action"
+        },
+        {
+          "id": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-2",
+          "sceneId": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:scene-01",
+          "label": "LEENA (Confused)",
+          "text": "\"The last train left an hour ago. Why is it back?\"",
+          "sourceLine": 18,
+          "startMs": 2000,
+          "endMs": 6000,
+          "startTimestamp": "00:02.000",
+          "endTimestamp": "00:06.000",
+          "kind": "dialogue",
+          "speaker": "LEENA"
+        },
+        {
+          "id": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-3",
+          "sceneId": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:scene-01",
+          "label": "SOUND FX",
+          "text": "Three knocks echo from inside a locked maintenance cabinet.",
+          "sourceLine": 22,
+          "startMs": 6000,
+          "endMs": 9000,
+          "startTimestamp": "00:06.000",
+          "endTimestamp": "00:09.000",
+          "kind": "sound"
+        },
+        {
+          "id": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-4",
+          "sceneId": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:scene-01",
+          "label": "ACTION",
+          "text": "Leena finds an unpunched ticket on the floor. It bears her name and tomorrow's date.",
+          "sourceLine": 26,
+          "startMs": 9000,
+          "endMs": 16000,
+          "startTimestamp": "00:09.000",
+          "endTimestamp": "00:16.000",
+          "kind": "action"
+        },
+        {
+          "id": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-5",
+          "sceneId": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:scene-01",
+          "label": "LEENA (Uneasy)",
+          "text": "\"Control, I'm alone on platform seven. Who issued this?\"",
+          "sourceLine": 30,
+          "startMs": 16000,
+          "endMs": 22000,
+          "startTimestamp": "00:16.000",
+          "endTimestamp": "00:22.000",
+          "kind": "dialogue",
+          "speaker": "LEENA"
+        },
+        {
+          "id": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-6",
+          "sceneId": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:scene-01",
+          "label": "RADIO (Urgent)",
+          "text": "\"You are not alone. Do not turn toward the—\"",
+          "sourceLine": 34,
+          "startMs": 22000,
+          "endMs": 29000,
+          "startTimestamp": "00:22.000",
+          "endTimestamp": "00:29.000",
+          "kind": "dialogue",
+          "speaker": "RADIO"
+        },
+        {
+          "id": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-7",
+          "sceneId": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:scene-01",
+          "label": "ACTION",
+          "text": "The locked cabinet clicks open behind her.",
+          "sourceLine": 38,
+          "startMs": 29000,
+          "endMs": 32000,
+          "startTimestamp": "00:29.000",
+          "endTimestamp": "00:32.000",
+          "kind": "action"
+        }
+      ],
+      "emotionalBeats": [
+        {
+          "characterEmotion": "Confused and unsettled",
+          "viewerResponse": "The viewer feels curiosity and mild tension as Leena questions the unexpected train.",
+          "explanation": "Leena’s line “The last train left an hour ago. Why is it back?” (event-2) shows her confusion, prompting the audience to wonder about the anomaly.",
+          "evidenceEventIds": [
+            "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-2"
+          ],
+          "startMs": 2000,
+          "endMs": 6000
+        },
+        {
+          "characterEmotion": "Uneasy and alarmed",
+          "viewerResponse": "Tension rises as Leena discovers the ticket, calls for help, and hears a frantic radio warning.",
+          "explanation": "Leena’s discovery of a ticket with her name (event-4) and her uneasy call to control (event-5) followed by the urgent cut‑off transmission (event-6) shift the emotional tone from curiosity to fear.",
+          "evidenceEventIds": [
+            "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-4",
+            "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-5",
+            "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-6"
+          ],
+          "startMs": 9000,
+          "endMs": 29000
+        },
+        {
+          "characterEmotion": "Anticipation and dread",
+          "viewerResponse": "The sudden cabinet click (event-7) creates a spike of dread, leaving the audience eager to see what emerges.",
+          "explanation": "The cabinet opening after the radio cut‑off creates a visual and auditory cue that something dangerous or important is about to be revealed.",
+          "evidenceEventIds": [
+            "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-7"
+          ],
+          "startMs": 29000,
+          "endMs": 32000
+        }
+      ],
+      "scoreTotal": 15,
+      "eligibility": "eligible",
+      "standaloneReview": {
+        "standaloneClarity": 3,
+        "explanation": "A lone employee, Leena, is told to evacuate, discovers a ticket with her name, contacts control, receives a fragmented warning, and then a mysterious cabinet opens. The central mystery (who is there and why) is clear without needing prior knowledge.",
+        "unsupportedContext": [
+          "Who or what is “Control” that Leena contacts",
+          "Why the platform is being evacuated",
+          "Why a ticket bearing Leena’s name appears out of nowhere",
+          "What the urgent radio message is trying to prevent"
+        ],
+        "unresolved": true,
+        "sexualOrSuggestive": false
+      },
+      "episodeTitle": "Night Platform — Episode 1",
+      "clipEvents": [
+        {
+          "id": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-1",
+          "sceneId": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:scene-01",
+          "label": "ACTION",
+          "text": "The empty platform display changes to \"EVACUATE\".",
+          "sourceLine": 14,
+          "startMs": 0,
+          "endMs": 2000,
+          "startTimestamp": "00:00.000",
+          "endTimestamp": "00:02.000",
+          "kind": "action"
+        },
+        {
+          "id": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-2",
+          "sceneId": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:scene-01",
+          "label": "LEENA (Confused)",
+          "text": "\"The last train left an hour ago. Why is it back?\"",
+          "sourceLine": 18,
+          "startMs": 2000,
+          "endMs": 6000,
+          "startTimestamp": "00:02.000",
+          "endTimestamp": "00:06.000",
+          "kind": "dialogue",
+          "speaker": "LEENA"
+        },
+        {
+          "id": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-3",
+          "sceneId": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:scene-01",
+          "label": "SOUND FX",
+          "text": "Three knocks echo from inside a locked maintenance cabinet.",
+          "sourceLine": 22,
+          "startMs": 6000,
+          "endMs": 9000,
+          "startTimestamp": "00:06.000",
+          "endTimestamp": "00:09.000",
+          "kind": "sound"
+        },
+        {
+          "id": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-4",
+          "sceneId": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:scene-01",
+          "label": "ACTION",
+          "text": "Leena finds an unpunched ticket on the floor. It bears her name and tomorrow's date.",
+          "sourceLine": 26,
+          "startMs": 9000,
+          "endMs": 16000,
+          "startTimestamp": "00:09.000",
+          "endTimestamp": "00:16.000",
+          "kind": "action"
+        },
+        {
+          "id": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-5",
+          "sceneId": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:scene-01",
+          "label": "LEENA (Uneasy)",
+          "text": "\"Control, I'm alone on platform seven. Who issued this?\"",
+          "sourceLine": 30,
+          "startMs": 16000,
+          "endMs": 22000,
+          "startTimestamp": "00:16.000",
+          "endTimestamp": "00:22.000",
+          "kind": "dialogue",
+          "speaker": "LEENA"
+        },
+        {
+          "id": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-6",
+          "sceneId": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:scene-01",
+          "label": "RADIO (Urgent)",
+          "text": "\"You are not alone. Do not turn toward the—\"",
+          "sourceLine": 34,
+          "startMs": 22000,
+          "endMs": 29000,
+          "startTimestamp": "00:22.000",
+          "endTimestamp": "00:29.000",
+          "kind": "dialogue",
+          "speaker": "RADIO"
+        },
+        {
+          "id": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:event-7",
+          "sceneId": "episode-038ebf229729a21b6488476b1d44123b457fd44216a1de89efaff71c8f0ea9b2:scene-01",
+          "label": "ACTION",
+          "text": "The locked cabinet clicks open behind her.",
+          "sourceLine": 38,
+          "startMs": 29000,
+          "endMs": 32000,
+          "startTimestamp": "00:29.000",
+          "endTimestamp": "00:32.000",
+          "kind": "action"
+        }
+      ],
+      "review": null,
+      "shortlistRank": 1
+    }
+  ],
+  "failures": []
+}

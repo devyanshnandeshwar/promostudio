@@ -1,0 +1,14 @@
+**
+!Dockerfile
+!package.json
+!bun.lock
+!next-env.d.ts
+!tsconfig.json
+!next.config.ts
+!postcss.config.mjs
+!src/
+!src/**
+!public/
+!public/**
+!scripts/
+!scripts/check-build-privacy.ts

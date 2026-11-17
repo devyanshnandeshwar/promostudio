@@ -1,0 +1,23 @@
+{
+  "candidates": [{
+    "episodeId": "fixture",
+    "start": {"eventId":"open","edge":"start"},
+    "end": {"eventId":"close","edge":"end"},
+    "hook": {"eventIds":["open"],"explanation":"A locked station receives a signal."},
+    "cliffhanger": {"eventIds":["close"],"explanation":"A warning stops before the threat is identified.","unresolved":true},
+    "evidenceEventIds": ["open","close"],
+    "emotionalBeats": [{
+      "characterEmotion":"Alarm",
+      "viewerResponse":"Possible curiosity",
+      "explanation":"The operator hears an impossible transmission.",
+      "evidenceEventIds":["open"]
+    }],
+    "scores":{"hook":3,"cliffhanger":3,"standaloneClarity":3,"emotionalProgression":2,"pacing":3},
+    "standaloneExplanation":"The selected interval establishes the station and the unexplained signal.",
+    "unsupportedContext":[],
+    "rationale":"The signal creates a clear mystery that remains unresolved.",
+    "audienceAppeal":"May appeal to viewers who enjoy contained mysteries.",
+    "reveal":{"revealed":"The signal is deliberate.","remainingQuestion":"Who is transmitting?","requiresOutsideContext":false},
+    "contentFlags":{"sexualOrSuggestive":false,"other":[]}
+  }]
+}

@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+.env*
+!.env.example
+.vercel/
+.superpowers/
+output/
+.playwright-cli/
+runs/
+private/
+I Married a Broken Soldier. He was a Duke/
+Kuku - AI Generalist Assignment.pdf
+*.log
+.DS_Store

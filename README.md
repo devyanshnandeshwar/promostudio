@@ -1,0 +1,176 @@
+# Kuku · Promo Studio
+
+Phases 1–5 provide parsing, analysis, ranking and a local saved-results interface. Phase 6 adds single-episode uploads, live hosted analysis and raw-output exports. The prepared show remains provisional: 16/50 successful episode analyses, 34 failures, two retained cuts, no human approvals. Full-pack coverage, private-show comparison and deployment remain pending; see [verification](docs/verification.md).
+
+## Run locally
+
+Requires Bun 1.4.1+ and Node.js 20.9+.
+
+```bash
+bun install --frozen-lockfile
+bun run dev
+```
+
+Open http://127.0.0.1:3000. Viewing prepared results needs no inference calls. Set `RESULTS_RUN_DIRECTORY` in `.env.local` to a saved run directory; no result data is embedded in the page. An unset path shows an empty state.
+
+```bash
+bun run typecheck
+bun test
+bun run build
+bun run verify
+bun run start
+```
+
+`verify` runs type generation/typechecking, all tests, and a production build, stopping on failure. `start` serves the last production build.
+
+Both preview commands bind loopback. In the default local mode, the results API rejects non-local/cross-origin access and disables caching. **Do not publish or tunnel the private-show preview**: evaluator authentication/sharing is not implemented. The user selected a separate public demo containing only an invented episode; see [deployment setup](docs/deployment.md). Private source and raw outputs are excluded from Next deployment traces; a post-build guard fails if they reappear in standalone output or if configured keys/private loglines appear in browser assets.
+
+The workspace opens to the saved shortlist, with all-candidate, episode and emotion filters. Selection updates the whole detail pane. Review JSON downloads contain the displayed snapshot, source clip events and actual run/report identities; they are not the full provider raw-output archive. Provisional/failed coverage and human-review state remain visible.
+
+```bash
+bun run test:e2e
+```
+
+The browser check uses a temporary synthetic run and a production preview on port 3105. It uses Chrome and Playwright CLI through the installed skill wrapper, or `npx @playwright/cli` when no wrapper is installed. Build first. Its model protocol fixture is stopped before opening the browser, so viewing results makes no inference request. Desktop/mobile captures and the test download are saved under ignored `output/playwright/`.
+
+## Upload an episode (Phase 6, local)
+
+Open **Analyze a new episode**, choose one UTF-8 `.txt` screenplay, and select **Analyze episode**. Download the invented [Night Platform example](public/examples/night-platform.txt) to see the exact format. The same size, event and source-boundary rules apply: 256 KiB, 2,000 timed events, continuous 20–60-second cuts, no split dialogue and human review for flagged content. A valid script can yield zero candidates.
+
+The script is sent to Groq's hosted `openai/gpt-oss-120b`; model computation does not run on your GPU. The route requires `GROQ_API_KEY`, `GROQ_FREE_PLAN_CONFIRMED=true` and zero `ANALYSIS_BUDGET_USD`. Keep the key's project on Free Plan. The API cannot independently verify its billing tier or enforce an account-wide bill cap. There is no paid fallback.
+
+Reading, validation and analysis states are explicit. Submit is disabled while active. A shared kernel lock permits one upload analysis per local store, with a persisted 60-second interval between starts. This works across processes sharing that filesystem; it is **not** a distributed/serverless rate limit. Linux `flock` is required. Hosting controls remain undecided.
+
+The request body has a 30-second read limit and the model has a nine-minute deadline. `ANALYSIS_TIMEOUT_MS` is a CLI setting and does not extend this upload deadline. Keep the page open. Closing it can interrupt result delivery while the existing bounded server request finishes; there is no durable job or supported resume. Retry only when the server permits another request.
+
+Uploaded results have new source, run and snapshot identities. **Return to prepared show** and **View last upload** switch datasets without mixing candidates or filters. Review JSON exports the displayed snapshot. **Download analysis outputs** exports the uploaded episode's sanitized configuration, original provider requests/responses, source, candidate/rejection records and usage. Failure outputs remain available; invalid input or missing credentials fail before inference and produce no fabricated results. Estimated costs in raw records are list-price equivalents, not Free Plan bills; missing usage is identified separately.
+
+Temporary originals stay in private, Git-ignored and deployment-excluded `runs/uploads`. Cleanup removes generated upload directories older than 24 hours on the next accepted upload. This is opportunistic cleanup, not deletion at a guaranteed wall-clock time; closing the page does not delete server records. Downloads remain available in browser memory until reload/navigation. No permanent upload history, public sharing or hosted timeout guarantee is implemented.
+
+The browser test clears real inference credentials and disables Free Plan confirmation in its server process, so unmocked analysis attempts are refused. Upload UI cases use protocol fixtures; the separate live synthetic check in the verification record establishes actual hosted completion.
+
+## Screenplay format
+
+See the complete, invented [example screenplay](tests/fixtures/synthetic-episode.txt). This first release supports UTF-8 `.txt` only, up to 256 KiB and 2,000 events. PDF, DOCX, subtitles, and arbitrary prose are not supported.
+
+```text
+EPISODE NUMBER: A New Show — Episode 1
+EPISODE LOGLINE: Optional story context.
+CONTINUITY NOTES: Optional continuity context.
+
+--- SCRIPT START ---
+
+SCENE 01
+Scene heading: INT. RADIO STATION – NIGHT
+Scene start: 00:00.00
+Scene end: 00:30.00
+
+Actions and dialogue:
+
+**MARA (Startled):**
+Start: (00:00.50) | End: (00:02.80)
+"That station has been silent for ten years."
+
+--- SCRIPT END ---
+```
+
+- Scene fields are case-insensitive. Each scene must have explicit global start/end timestamps. Scene numbers must be unique; scenes cannot overlap. Event overlaps are preserved.
+- Event headers are `**CAMERA:**`, `**ACTION:**`, `**SOUND FX:**`, or `**CHARACTER (Optional direction):**`. Other character labels are dialogue. Every event needs both timestamps and original text.
+- Times use `MM:SS.f`, `MM:SS.ff`, or `MM:SS.fff`, with seconds 00–59. Numeric times are exact integer milliseconds; the original timestamp strings remain available. Duration is the last declared scene end on the global timeline, including silent intervals, never the sum of overlapping events.
+- A sound/event bridge across scenes is preserved with an `EVENT_CROSSES_SCENE` warning. Events past the declared episode end are errors. Missing metadata produces warnings; missing or invalid timing produces a `ScriptParseError` with diagnostic codes and source lines.
+- Episode IDs incorporate the source name and a SHA-256 of the original text; event IDs incorporate the episode identity and source order. Reparse with the same source name for stable IDs. A changed source/path gets a new identity. Episode labels alone never identify an uploaded show.
+- Script text is data. The parser neither executes it nor treats embedded instructions as commands.
+- Metadata is read only before `SCRIPT START`. Metadata-shaped lines inside events remain text. Event/scene header syntax and `Start:`/`End:` lines are reserved structural lines; malformed or orphaned blocks fail explicitly instead of silently losing events.
+
+```typescript
+import { parseEpisode, ScriptParseError } from "./src/lib/parse-script";
+
+const episode = parseEpisode(text, "new-show/episode-1.txt");
+```
+
+## Audit a local pack
+
+```bash
+bun run audit:scripts "I Married a Broken Soldier. He was a Duke"
+```
+
+The audit attempts every top-level `.txt` file, rejects invalid UTF-8 and duplicate episode labels within that folder, and independently checks declared duration and event coverage. It exits nonzero if any file fails. Detailed diagnostics, hashes, and counts go to `runs/parser-audit.json`, which is private and Git-ignored. Each run replaces that audit report. The input folder must contain one show.
+
+The supplied pack, assignment PDF, `.env` files, and run artifacts are excluded from Git. Do not copy private scripts into `src/`, `public/`, or client bundles. No confidential material is needed to build or view this phase.
+
+Verification evidence and remaining dependencies: [docs/verification.md](docs/verification.md).
+
+## Analyze one episode (Phase 2)
+
+Create a hosted inference key at [Groq API Keys](https://console.groq.com/keys). Copy `.env.example` to `.env.local` yourself, then fill `GROQ_API_KEY`. For free-only operation, first confirm the key's project shows **Free Plan** under Groq Console → Settings → Billing, then set `GROQ_FREE_PLAN_CONFIRMED=true` and `ANALYSIS_BUDGET_USD=0`. This records your account confirmation; the API does not provide a per-request free-only switch. Keep that project on Free Plan. Paid-tier operation instead requires an explicit positive per-run allowance and no Free Plan flag. Never paste keys into chat, client code, or Git. Bun loads `.env.local` for the command. Gemini is not used in Phase 2; its separate [AI Studio key](https://aistudio.google.com/apikey) is for Phase 4.
+
+```bash
+bun run analyze:episode tests/fixtures/synthetic-episode.txt
+# Or pass one private episode's .txt path.
+```
+
+The prepared connection uses Groq's hosted open-weight `openai/gpt-oss-120b` with strict JSON schema. It runs no model on your computer. Before using private scripts, review [Groq's data controls](https://console.groq.com/docs/your-data): inference retention has exceptions for reliability/abuse monitoring, and organization admins can enable Zero Data Retention. Account settings are not verified by this repository.
+
+The model proposes compact event aliases and clip boundaries; code maps them to original source IDs, times, and verbatim evidence. Emotional beat times are derived from the full interval of their referenced source events, removing a redundant model timing choice. Invalid durations, references, emotional evidence outside the clip, dialogue cuts, hooks outside the first three seconds, or missing ending evidence are rejected with reasons. Sexual/suggestive candidates remain visible with `eligibility: needs_review`; no automatic approval is issued. Anchored editorial scores are not engagement probabilities.
+
+Valid proposals receive a clip-only assessment without the synopsis, continuity notes, neighboring events, or draft narrative claims. It authors every final explanation, reveal, rubric score, and emotional interpretation from that interval, then code revalidates the evidence. This prevents directly copying a full-episode draft's out-of-clip reveal into the final record. Context notes remain inspectable; the anchored clarity score is the eligibility gate. A cut splitting an action/camera/sound event is conservatively rejected: its prose cannot be partitioned reliably, and omitting it could hide important context. This can reduce the number of recommendations. Both character emotion and possible viewer response are interpretations. All final candidates require editorial inspection; they are not video-verified edits.
+
+Confirmed Free Plan generation uses 100-second windows with 60-second overlap, enough to cover every possible 20–60 second interval. All overlapping events are supplied with their complete text; final cuts are checked against the entire original timeline. Duplicate intervals and proposals outside the supplied window are explicitly rejected. Window count is bounded at 256. Dense input can still exceed provider quotas and fail explicitly.
+
+Each run writes a new private `runs/episodes/<uuid>/` directory:
+
+- Original parsed episode and sanitized run configuration, hashes, prompt/schema versions.
+- Request bodies without authorization headers, unedited HTTP response bodies, quota metadata, and recorded errors. Groq sometimes returns a valid singleton candidate while rejecting the requested outer batch container; a fully schema-validated singleton can be decoded to a one-item batch, with a separate `normalized-<attempt>.json` artifact. No candidate content is invented. Other malformed output gets at most one hosted repair with its own request/response; originals are never overwritten.
+- Suggestions, separate clip-only assessments, accepted candidates, rejected suggestions/reasons, token usage where returned, estimated cost, and final status.
+
+The local CLI deadline defaults to 60 seconds, or 10 minutes on confirmed Free Plan; `ANALYSIS_TIMEOUT_MS` overrides it. These are not verified hosting timeouts. Free Plan waits for the provider's advertised token reset between calls, so one episode can take minutes. Transport retries are limited to two across the entire episode run. Only one hosted structured-output repair is allowed across all calls. Responses are capped at 4,096 output tokens. No analysis tools are provided to the model. Context overflow is rejected using a conservative UTF-8 byte bound rather than truncating input.
+
+On paid tiers, `ANALYSIS_BUDGET_USD` is a **per-run estimate gate**, not an account-wide billing limit. Each request reserves an upper estimate using the maximum output allowance; missing provider usage retains that conservative reservation. Known usage uses documented uncached token rates, so reported costs remain estimates. On confirmed Free Plan, zero paid allowance is accepted and `estimatedCostUsd` records only the list-price equivalent, not a bill. Free-tier quotas can still reject or delay requests. Set provider-side controls for account-wide limits. Separate paid-tier commands have separate allowances.
+
+Exit code 1 and `status: failed` indicate incomplete analysis, even if earlier candidates were saved. A successful empty candidate list is a distinct outcome. Synthetic response fixtures prove validation and failure handling only; they are not evidence of real model quality.
+
+## Analyze and audit a show (Phase 3)
+
+The batch command permits the user-confirmed Free Plan with zero paid allowance only. It uses the same `.env.local` settings as above and has no paid fallback. Keep the project on Free Plan. Requires Linux `flock` (included on this workstation).
+
+```bash
+bun run analyze:show -- --input "I Married a Broken Soldier. He was a Duke" --output runs/full-show
+bun run analyze:show -- --resume runs/full-show
+bun run audit:run -- runs/full-show
+```
+
+Use a new output directory for a new show run. The runner processes sorted top-level `.txt` files serially to respect the shared quota. It checkpoints each episode independently and retains every attempt. Resume reuses successful results only when source, pipeline, prompt/schema and model configuration match; changed content/configuration receives a new attempt. Adding/removing filenames requires a new run. The source folder must remain available at its original path for resume and audit.
+
+Quota exhaustion stops the batch with remaining episodes pending. Resume after quota is available; a failed or interrupted episode is never a successful empty result. A fully persisted child result can be recovered after a crash before the batch checkpoint. Only one process may write a given run directory.
+
+Private output includes `run.json`, `episodes/<index>/<attempt-uuid>/<analysis-uuid>/` with original requests/responses, `reviews.json` (initially empty), and immutable `reports/<uuid>.json` snapshots. No report is final before every episode succeeds. Terminal failures yield a provisional report listing missing episodes. A new resume clears the report pointer until coverage is terminal again; older report snapshots remain intact.
+
+Each report keeps all current candidates, including pending-review and overlapping alternatives. The top ten uses equal-weight editorial scores with deterministic tie breaks and same-episode interval intersection/union suppression at 0.70. Sexual/suggestive candidates need a separately recorded human approval. A shorter shortlist is valid; the runner does not invent entries to reach ten.
+
+Usage includes earlier retries and interrupted attempts where recoverable. Token counts are provider-reported; missing usage is counted separately. Estimated cost is a published-rate equivalent, **not a bill**, including on the confirmed Free Plan. `runtimeMs` measures observed process time across checkpointed invocations; time lost in a forced kill is not reconstructible exactly.
+
+The audit makes no inference calls. It checks source coverage/hashes, episode identity, artifact consistency, source-derived clip timing/evidence, saved clip-only assessment provenance, usage and deterministic ranking/review eligibility. Exit zero requires both artifact integrity and complete final coverage. It verifies records on disk, not the truth of subjective editorial interpretations or cryptographic provider authenticity.
+
+## Compare and review (Phase 4)
+
+Human decisions stay separate from model output. Prepare a private packet, inspect its complete source excerpts, then record your own decision with your name and a source-based note:
+
+```bash
+bun run review:candidate -- runs/full-show --prepare
+bun run review:candidate -- runs/full-show --id <candidate-id> --decision approved --reviewer "Your name" --note "Your source-based reason"
+```
+
+Use `rejected` to exclude a cut. A later decision is retained alongside the earlier one; the latest timestamp applies, with rejection winning ties. Flagged clips still need human approval to enter the shortlist. Decisions cannot approve source-invalid rejected proposals. The recorder requires an audited terminal report; an interrupted/quota-limited batch can provide a clearly unranked preview packet while it waits for resume. No agent assessment is recorded as a human decision.
+
+Each change writes new `reviews/<uuid>.json` and `reports/<uuid>.json` snapshots, then atomically updates `run.json` with their pointers. Original model files and earlier snapshots remain intact. Review is self-attested local CLI input; it is not a multi-user authentication system.
+
+Gemini compares source-only clips independently, saving raw requests/responses, usage, model/version, scores and disagreements under a separate comparison directory. Its scores never replace the primary ranking. The project must show **Free Tier** in [AI Studio Projects](https://aistudio.google.com/projects); record that with `GEMINI_FREE_PLAN_CONFIRMED=true` in `.env.local`. The CLI has no paid mode.
+
+```bash
+# Real hosted protocol check using the bundled invented screenplay and hand-authored baseline:
+bun run compare:shortlist -- --demo
+# Saved-show comparison, subject to the source privacy restriction below:
+bun run compare:shortlist -- runs/full-show
+```
+
+Google's [unpaid-service terms](https://aistudio.google.com/docs/terms) say not to submit confidential information. Therefore the current free comparison path permits only the exact bundled invented screenplay and rejects private/modified source material before transmission. The supplied show's Gemini comparison remains blocked under the current confidentiality and no-paid-calls constraints. A successful invented-script call proves API integration; it does not establish agreement or model quality on the supplied show. `store=false` disables Interactions record storage; it does not remove unpaid-service data-use terms.

@@ -1,0 +1,42 @@
+EPISODE NUMBER: Night Platform — Episode 1
+EPISODE LOGLINE: A station attendant finds a ticket issued in her name for a train that should not exist.
+CONTINUITY NOTES: Invented screenplay for the upload example. No earlier episode is required.
+
+--- SCRIPT START ---
+
+SCENE 01
+Scene heading: EXT. RAILWAY PLATFORM – NIGHT
+Scene start: 00:00.000
+Scene end: 00:32.000
+
+Actions and dialogue:
+
+**ACTION:**
+Start: (00:00.000) | End: (00:02.000)
+The empty platform display changes to "EVACUATE".
+
+**LEENA (Confused):**
+Start: (00:02.000) | End: (00:06.000)
+"The last train left an hour ago. Why is it back?"
+
+**SOUND FX:**
+Start: (00:06.000) | End: (00:09.000)
+Three knocks echo from inside a locked maintenance cabinet.
+
+**ACTION:**
+Start: (00:09.000) | End: (00:16.000)
+Leena finds an unpunched ticket on the floor. It bears her name and tomorrow's date.
+
+**LEENA (Uneasy):**
+Start: (00:16.000) | End: (00:22.000)
+"Control, I'm alone on platform seven. Who issued this?"
+
+**RADIO (Urgent):**
+Start: (00:22.000) | End: (00:29.000)
+"You are not alone. Do not turn toward the—"
+
+**ACTION:**
+Start: (00:29.000) | End: (00:32.000)
+The locked cabinet clicks open behind her.
+
+--- SCRIPT END ---
