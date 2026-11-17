@@ -6,7 +6,7 @@ services:
     branch: main
     region: singapore
     numInstances: 1
-    autoDeployTrigger: 'off'
+    autoDeployTrigger: checksPass
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /api/results
