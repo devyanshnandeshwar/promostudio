@@ -12,7 +12,7 @@
 
 **Deadline:** Wednesday, 18 November 2026, 14:00 IST. Timezone is inferred from the user's local timezone; confirm if necessary.
 
-**Current state:** The local results interface and single-episode upload workflow work. A new synthetic episode was uploaded through the actual Next route and hosted model, yielding one source-validated 32-second cut in 25.6 seconds. The prepared show remains provisional at 16/50 successful analyses; private-show comparison and human review remain open. For Phase 7 the user approved public demo data only: Night Platform's recorded results and example-only analysis. A private GitHub remote, host setup/secrets, actual deployed acceptance and submission remain unfinished. See `docs/verification.md` for checks and limits.
+**Current state:** The local results interface and single-episode upload workflow work. A new synthetic episode was uploaded through the actual Next route and hosted model, yielding one source-validated 32-second cut in 25.6 seconds. The prepared show remains provisional at 16/50 successful analyses; private-show comparison and human review remain open. For Phase 7 the user approved public demo data only: Night Platform's recorded results and example-only analysis. The verified source is published to the private `devyanshnandeshwar/promostudio` repository on the explicitly requested `main` branch. Host setup/secrets, actual deployed acceptance and submission remain unfinished. See `docs/verification.md` for checks and limits.
 
 ## Agreed scope and constraints
 
@@ -268,7 +268,7 @@ If API funding or access is unavailable, keep development checks synthetic and m
 | 4. Comparison and human review | Tooling verified; gate pending | 110 tests, build, fresh review, real Gemini invented-script call | Confidential-show comparison and human decisions |
 | 5. Results interface | Local scope PASS | 116 tests, privacy/build guard, desktop/mobile and real-data browser checks | Hosted evaluator access deferred by user |
 | 6. Live upload analysis | Local scope PASS | Real new synthetic upload, source checks and exact exports; route/browser tests | Hosted timeout and distributed controls deferred |
-| 7. Hosted verification | Local preparation PASS; hosted gate blocked | Public-only mode, verified Docker/browser flows and Render-schema validation | Git remote, workspace/billing confirmation, user-entered key and actual hosted acceptance |
+| 7. Hosted verification | Local preparation and private GitHub publication PASS; hosted gate blocked | Public-only mode, verified Docker/browser flows, Render-schema validation, remote main SHA verified | Workspace/billing confirmation, user-entered key and actual hosted acceptance |
 | 8. Submission | Not started | — | — |
 
 For every executed phase, record: date, revision or artifact hash, commands, observed results, evidence paths, real versus synthetic inputs, failures, and the next eligible phase.
