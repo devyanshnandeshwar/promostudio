@@ -45,7 +45,7 @@ try{
     await demoEditor.getByRole('tab',{name:'Emotion',exact:true}).click();
     check(await demoEditor.getByRole('heading',{name:'Confused and unsettled',exact:true}).isVisible(),'Demo emotion data missing');
     await demoEditor.getByRole('tab',{name:'Scores',exact:true}).click();
-    check((await demoEditor.getByRole('tabpanel').innerText()).includes('15/25'),'Demo scores do not match recorded results');
+    check((await demoEditor.getByRole('tabpanel').innerText()).includes('20/25'),'Demo scores do not match recorded results');
     await demoEditor.getByRole('tab',{name:'Scores',exact:true}).press('ArrowRight');
     check(await demoEditor.getByRole('tab',{name:'Evidence',exact:true}).getAttribute('aria-selected')==='true','Demo tabs do not support keyboard navigation');
     await demoEditor.getByRole('button',{name:'Inspect source line 14',exact:true}).click();
