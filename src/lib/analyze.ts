@@ -94,6 +94,8 @@ export async function analyzeEpisode(episodeInput: Episode, context: { storyCont
     const proposals: PromoCandidate[] = [];
     const seen = new Set<string>();
     for (const [windowIndex, window] of windows.entries()) {
+      // Allow small boundary overruns; full-source checks and the clip-only assessment still apply.
+      const paddedWindow = {startMs: Math.max(0, window.startMs - 3_000), endMs: Math.min(episode.durationMs, window.endMs + 3_000)};
       context.onProgress?.(`Analysing script window ${windowIndex+1} of ${windows.length}. Waiting for the model response…`);
       const messages: Message[] = [
         {role: "system", content: generationPrompt},
@@ -113,7 +115,7 @@ export async function analyzeEpisode(episodeInput: Episode, context: { storyCont
       // A repaired cut still goes through the blind review below, which rewrites its text from the clip alone.
       const repaired = resolved.rejectedSuggestions.flatMap((rejection) => {
         const parsed = CandidateSuggestionSchema.safeParse(rejection.suggestion);
-        const fixed = parsed.success ? repairSuggestion(episode, parsed.data, window) : null;
+        const fixed = parsed.success ? repairSuggestion(episode, parsed.data, paddedWindow) : null;
         const candidate = fixed ? resolveSuggestions(episode, {candidates: [fixed]}).candidates[0] : undefined;
         return candidate ? [{rejection, candidate: {...candidate, suggestionIndex: rejection.index}}] : [];
       });
@@ -121,7 +123,7 @@ export async function analyzeEpisode(episodeInput: Episode, context: { storyCont
       rejectedSuggestions.push(...resolved.rejectedSuggestions.filter((rejection) => !repaired.some((item) => item.rejection === rejection)).map((rejection) => ({...rejection, index: rejection.index + offset})));
       for (const proposal of [...resolved.candidates, ...repaired.map((item) => item.candidate)]) {
         const candidate = {...proposal, suggestionIndex: proposal.suggestionIndex + offset};
-        const outside = candidate.segment.startMs < window.startMs || candidate.segment.endMs > window.endMs;
+        const outside = candidate.segment.startMs < paddedWindow.startMs || candidate.segment.endMs > paddedWindow.endMs;
         if (outside || seen.has(candidate.id)) {
           rejectedSuggestions.push({index: candidate.suggestionIndex, suggestion: candidate, reasons: [outside ? "OUTSIDE_ANALYSIS_WINDOW" : "DUPLICATE_INTERVAL"]});
           continue;

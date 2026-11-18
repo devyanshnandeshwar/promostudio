@@ -70,6 +70,34 @@ test("overlapping windows retain one interval and explicitly reject duplicates a
   expect(result.rejectedSuggestions.map(item=>item.index)).toEqual([1,2]);
 });
 
+test.each([
+  ["01:10.00", "01:40.50", 0, true, false],
+  ["01:10.00", "01:40.50", 0, true, true],
+  ["01:10.00", "01:43.00", 0, true, false],
+  ["01:10.00", "01:43.01", 0, false, false],
+  ["01:17.00", "01:50.00", 2, true, false],
+  ["01:16.99", "01:50.00", 2, false, false],
+])("window padding checks %s–%s in window %i (accepted: %s, repair: %s)", async (start, end, windowIndex, accepted, needsRepair) => {
+  const episode=parseEpisode(`--- SCRIPT START ---\nSCENE 01\nScene start: 00:00.00\nScene end: 02:48.00\n**ACTION:**\nStart: (${start}) | End: (01:20.00)\nA signal arrives.\n**VOICE:**\nStart: (01:38.00) | End: (${end})\nDo not open the door.\n--- SCRIPT END ---`,"padding.txt");
+  const fixture=readFileSync(new URL("./fixtures/model-responses/valid.json",import.meta.url),"utf8")
+    .replace('"fixture"',JSON.stringify(episode.id)).replaceAll('"open"','"event-1"').replaceAll('"close"','"event-2"');
+  const proposal=JSON.parse(fixture);
+  if(needsRepair)proposal.candidates[0].end.edge="start";
+  let generations=0;let assessments=0;
+  const {config}=setup(async request=>{
+    const body=await request.json();const input=JSON.parse(body.messages[1].content);
+    if(input.window)return reply(generations++===windowIndex?JSON.stringify(proposal):'{"candidates":[]}');
+    assessments++;
+    expect(input.events).toHaveLength(2);
+    return assessmentReply(fixture,{standaloneClarity:3,explanation:"The central mystery is clear.",unsupportedContext:[],unresolved:true,sexualOrSuggestive:false});
+  },{freePlanConfirmed:true,spendingLimitUsd:0});
+  const result=await analyzeEpisode(episode,{},config);
+  expect(result.status).toBe("succeeded");
+  expect(result.candidates).toHaveLength(accepted?1:0);
+  expect(assessments).toBe(accepted?1:0);
+  expect(result.rejectedSuggestions.map(item=>item.reasons)).toEqual(accepted?[]:[["OUTSIDE_ANALYSIS_WINDOW"]]);
+});
+
 test("zero allowance requires explicit Free Plan confirmation and still records list-price usage", async () => {
   const {config}=setup(()=>reply('{"ok":true}'),{spendingLimitUsd:0});
   expect(ModelConfigSchema.safeParse(config).success).toBe(false);
