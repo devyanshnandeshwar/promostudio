@@ -10,9 +10,13 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /api/results
+    domains:
+      - promos.devyansh.tech
     envVars:
       - key: PUBLIC_DEMO
         value: 'true'
+      - key: PUBLIC_DEMO_ORIGIN
+        value: https://promos.devyansh.tech
       - key: ANALYSIS_BUDGET_USD
         value: '0'
       - key: GEMINI_FREE_PLAN_CONFIRMED
