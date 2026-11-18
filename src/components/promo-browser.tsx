@@ -15,7 +15,7 @@ export function PromoBrowser({publicDemo=false,savedRun=false}:{publicDemo?:bool
   const resetSelection=()=>{setView("shortlist");setEpisode("");setEmotion("");setSelectedId(null);};
   // The saved run loads only on request: the local studio starts from the user's own scripts.
   useEffect(()=>{if(!savedRequested)return;const controller=new AbortController();setState({kind:"loading"});
-    void fetch("/api/results",{cache:"no-store",signal:controller.signal}).then(async response=>{if(response.status===404){setState({kind:"empty"});return;}if(!response.ok)throw new Error(response.status===403?"Results are available on this computer only.":"The saved results could not be loaded or verified. Try again after the run has been checked.");const data=ResultsSchema.parse(await response.json());setState({kind:"ready",data});}).catch(error=>{if(!controller.signal.aborted)setState({kind:"error",message:error instanceof Error?error.message:"Results could not be loaded."});});
+    void fetch("/api/results",{cache:"no-store",signal:controller.signal}).then(async response=>{if(response.status===404){setState({kind:"empty"});return;}if(!response.ok)throw new Error(response.status===403?"Open the studio from its configured address.":"The saved results could not be loaded or verified. Try again after the run has been checked.");const data=ResultsSchema.parse(await response.json());setState({kind:"ready",data});}).catch(error=>{if(!controller.signal.aborted)setState({kind:"error",message:error instanceof Error?error.message:"Results could not be loaded."});});
     return()=>controller.abort();
   },[revision,savedRequested]);
   const focusEpisode=useCallback((id:string)=>{setEpisode(id);setSelectedId(null);setEmotion("");setView(id?"all":"shortlist");},[]);
@@ -39,7 +39,7 @@ export function PromoBrowser({publicDemo=false,savedRun=false}:{publicDemo?:bool
       {source==="prepared"&&state.kind==="empty"&&<section className="state-panel"><h2>No saved results yet.</h2><p>Prepare a saved episode run or upload a new episode to start reviewing.</p><button onClick={()=>setRevision(value=>value+1)}>Check again</button></section>}
       {source==="prepared"&&state.kind==="error"&&<section className="state-panel" role="alert"><h2>Results are unavailable.</h2><p>{state.message}</p><button onClick={()=>setRevision(value=>value+1)}>Try again</button></section>}
       {(publicDemo||source==="prepared")&&workspace}
-    </main><footer className="footer"><span>promo studio</span><span>Script-based editorial judgments. No video or measured ad performance.</span><span>{publicDemo?"Public demo · Invented screenplay":"Private · This computer only"}</span></footer>
+    </main><footer className="footer"><span>promo studio</span><span>Script-based editorial judgments. No video or measured ad performance.</span><span>{publicDemo?"Public demo · Invented screenplay":"Private studio · Download outputs before leaving"}</span></footer>
   </>;
 }
 

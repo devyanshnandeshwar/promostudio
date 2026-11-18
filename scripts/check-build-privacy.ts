@@ -14,7 +14,7 @@ for(const path of paths.filter(path=>path.endsWith(".nft.json"))){
   for(const file of trace.files){assert(typeof file==="string");assert(!privatePath(relative(root,resolve(dirname(filename),file))),"Server trace includes private inputs, run artifacts or environment files.");}
 }
 const browserPaths=paths.filter(path=>path.startsWith("static/")||path.startsWith("server/app/")&&path.endsWith(".html"));
-const secrets=[process.env.GROQ_API_KEY,process.env.GEMINI_API_KEY,process.env.OPENROUTER_API_KEY].filter((key):key is string=>!!key);
+const secrets=[process.env.GROQ_API_KEY,process.env.GEMINI_API_KEY,process.env.OPENROUTER_API_KEY,process.env.STUDIO_PASSWORD].filter((key):key is string=>!!key);
 const loglines:string[]=[];
 for(const file of await readdir("I Married a Broken Soldier. He was a Duke").catch(()=>[])){if(!file.endsWith(".txt"))continue;const text=await readFile(join("I Married a Broken Soldier. He was a Duke",file),"utf8");const logline=text.match(/^EPISODE LOGLINE:\s*(.+)$/m)?.[1];if(logline)loglines.push(logline.trim());}
 for(const path of browserPaths){

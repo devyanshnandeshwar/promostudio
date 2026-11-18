@@ -25,7 +25,7 @@ async function parseScript(file:File):Promise<{title:string}|{error:string}>{
     const response=await fetch("/api/parse",{method:"POST",body});const data=await response.json().catch(()=>null);
     if(response.ok&&typeof data?.title==="string")return {title:data.title};
     return {error:typeof data?.error?.message==="string"?data.error.message:"The script could not be checked."};
-  }catch{return {error:"The local server could not be reached. Check that the app is still running."};}
+  }catch{return {error:"The studio server could not be reached. Check your connection and try again."};}
 }
 
 async function readDropped(entry:FileSystemEntry,prefix:string,out:Item[]):Promise<void>{
@@ -131,7 +131,7 @@ export function ScriptWorkbench({onResults,onFocusEpisode,children}:{onResults:(
 
   return <section className="workbench" aria-label="Your scripts">
     <div className={["dropzone",loaded&&"is-compact",dragging&&"is-dragging"].filter(Boolean).join(" ")} onDragOver={event=>{event.preventDefault();setDragging(true);}} onDragLeave={()=>setDragging(false)} onDrop={drop}>
-      <div><h2>{loaded?"Load different scripts.":"Bring in your scripts."}</h2><p>Drop a show folder or one .txt episode here. UTF-8 plain text, up to 256 KiB per episode. Scripts are checked on this computer before any analysis.</p></div>
+      <div><h2>{loaded?"Load different scripts.":"Bring in your scripts."}</h2><p>Drop a show folder or one .txt episode here. UTF-8 plain text, up to 256 KiB per episode. Scripts are checked before any analysis.</p></div>
       <div className="dropzone-actions">
         <button type="button" className={loaded?"quiet-button":undefined} onClick={()=>folderInput.current?.click()}>Choose folder</button>
         <button type="button" className="quiet-button" onClick={()=>fileInput.current?.click()}>Choose file</button>

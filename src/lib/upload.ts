@@ -7,7 +7,7 @@ import {MAX_SCRIPT_BYTES,type Episode,type EpisodeAnalysis} from "./contracts";
 import {ModelConfigSchema,PROMPT_VERSION,providerFor,SCHEMA_VERSION,type ModelConfig} from "./model";
 import {parseEpisode,ScriptParseError} from "./parse-script";
 import {rankCandidates} from "./rank";
-import {isLocalResultsRequest} from "./results";
+import {isStudioRequest} from "./studio-access";
 import {isPublicDemoRequest} from "./public-demo";
 import {ResultsSchema} from "./results-contract";
 import {atomicJson,lockRun} from "./show-run";
@@ -67,13 +67,13 @@ function inputFailure(error:unknown):Response{
 }
 
 export async function handleScriptParse(request:Request,bodyTimeoutMs:number):Promise<Response>{
-  if(!isLocalResultsRequest(request))return failure(403,"ACCESS_DENIED","Open the studio from the configured app address.");
+  if(!isStudioRequest(request))return failure(403,"ACCESS_DENIED","Open the studio from the configured app address.");
   try{const file=await boundedForm(request,bodyTimeoutMs);const episode=parseEpisode(file.text,file.fileName);return Response.json({title:episode.title,events:episode.events.length},{headers});}
   catch(error){return inputFailure(error);}
 }
 
 export async function handleEpisodeUpload(request:Request,settings:{rootDirectory:string;config:ModelConfig;cooldownMs:number;bodyTimeoutMs:number;publicDemo?:{origin:string;script:string}}):Promise<Response>{
-  if(settings.publicDemo?!isPublicDemoRequest(request,settings.publicDemo.origin):!isLocalResultsRequest(request))return failure(403,"ACCESS_DENIED","Open the analysis form from the configured app address.");
+  if(settings.publicDemo?!isPublicDemoRequest(request,settings.publicDemo.origin):!isStudioRequest(request))return failure(403,"ACCESS_DENIED","Open the analysis form from the configured app address.");
   let episode:Episode;let config:ModelConfig;
   try{
     const file=await boundedForm(request,settings.bodyTimeoutMs);
@@ -99,7 +99,7 @@ export async function handleEpisodeUpload(request:Request,settings:{rootDirector
   const stream=new ReadableStream<Uint8Array>({start(controller){
     const send=(event:unknown)=>{try{controller.enqueue(encoder.encode(JSON.stringify(UploadEventSchema.parse(event))+"\n"));}catch{/* A closed browser cannot receive further request-scoped progress. */}};
     send({event:"progress",stage:"analyzing"});
-    void (async()=>{try{const analysis=await analyzeEpisode(episode,{onProgress:message=>send({event:"progress",stage:"analyzing",message})}, {...config,outputDirectory:directory});const outcome=await exportOutcome(episode,analysis,config,directory);send({event:"result",outcome});}catch{send({event:"error",error:{code:"UPLOAD_FAILED",message:"Analysis or export could not finish. Temporary records remain private on this computer; check disk/provider availability before retrying."}});}finally{await release();try{controller.close();}catch{}}})();
+    void (async()=>{try{const analysis=await analyzeEpisode(episode,{onProgress:message=>send({event:"progress",stage:"analyzing",message})}, {...config,outputDirectory:directory});const outcome=await exportOutcome(episode,analysis,config,directory);send({event:"result",outcome});}catch{send({event:"error",error:{code:"UPLOAD_FAILED",message:"Analysis or export could not finish. Temporary records remain in the private server store; check disk/provider availability before retrying."}});}finally{await release();try{controller.close();}catch{}}})();
   }});
   return new Response(stream,{headers:{...headers,"Content-Type":"application/x-ndjson; charset=utf-8","X-Accel-Buffering":"no"}});
 }

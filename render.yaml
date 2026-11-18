@@ -9,17 +9,25 @@ services:
     autoDeployTrigger: checksPass
     dockerfilePath: ./Dockerfile
     dockerContext: .
-    healthCheckPath: /api/results
+    healthCheckPath: /api/health
     domains:
       - promos.devyansh.tech
     envVars:
       - key: PUBLIC_DEMO
+        value: 'false'
+      - key: HOSTED_STUDIO
         value: 'true'
+      - key: STUDIO_ORIGIN
+        value: https://promos.devyansh.tech
+      - key: STUDIO_PASSWORD
+        sync: false
       - key: PUBLIC_DEMO_ORIGIN
         value: https://promos.devyansh.tech
       - key: ANALYSIS_BUDGET_USD
         value: '0'
       - key: GEMINI_FREE_PLAN_CONFIRMED
-        value: 'false'
+        value: 'true'
+      - key: GROQ_FREE_PLAN_CONFIRMED
+        value: 'true'
       - key: RESULTS_RUN_DIRECTORY
         value: ''
