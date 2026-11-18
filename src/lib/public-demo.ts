@@ -3,9 +3,9 @@ import landing from "../../public/demo/landing-results.json";
 import {ResultsSchema} from "./results-contract";
 
 export const publicDemoResults=()=>ResultsSchema.parse(recorded);
-// The landing editor shows one recorded run of the invented Night Platform example.
+// The landing editor shows one recorded run of the public Soldier example (episode 1).
 export const landingDemoResults=()=>ResultsSchema.parse(landing);
-export const LANDING_SHOW_TITLE="Night Platform";
+export const LANDING_SHOW_TITLE="I Married a Broken Soldier. He Was a Duke";
 
 export function isPublicDemoRequest(request:Request,origin:string):boolean{
   try{

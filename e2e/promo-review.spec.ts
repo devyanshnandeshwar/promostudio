@@ -43,13 +43,13 @@ try{
     const demoEditor=page.getByRole('region',{name:'Recorded studio demo'});
     await demoEditor.waitFor();
     await demoEditor.getByRole('tab',{name:'Emotion',exact:true}).click();
-    check(await demoEditor.getByRole('heading',{name:'Confused and unsettled',exact:true}).isVisible(),'Demo emotion data missing');
+    check(await demoEditor.getByRole('heading',{name:'Heartbroken and betrayed',exact:true}).isVisible(),'Demo emotion data missing');
     await demoEditor.getByRole('tab',{name:'Scores',exact:true}).click();
-    check((await demoEditor.getByRole('tabpanel').innerText()).includes('20/25'),'Demo scores do not match recorded results');
+    check((await demoEditor.getByRole('tabpanel').innerText()).includes('21/25'),'Demo scores do not match recorded results');
     await demoEditor.getByRole('tab',{name:'Scores',exact:true}).press('ArrowRight');
     check(await demoEditor.getByRole('tab',{name:'Evidence',exact:true}).getAttribute('aria-selected')==='true','Demo tabs do not support keyboard navigation');
-    await demoEditor.getByRole('button',{name:'Inspect source line 14',exact:true}).click();
-    check((await demoEditor.getByRole('tabpanel').innerText()).includes('EVACUATE'),'Demo source selection is stale');
+    await demoEditor.getByRole('button',{name:'Inspect source line 278',exact:true}).click();
+    check((await demoEditor.getByRole('tabpanel').innerText()).includes('Embarrassed you?'),'Demo source selection is stale');
     await demoEditor.getByRole('tab',{name:'Suggested cut',exact:true}).click();
     check(await page.locator('header').getByRole('link',{name:'Open studio',exact:true}).count()===0&&await page.locator('#hero-title').locator('..').getByRole('link',{name:'Open studio',exact:true}).count()===1,'Open studio should be the hero action, not a header link');
     await page.reload();await demoEditor.waitFor();

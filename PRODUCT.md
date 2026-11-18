@@ -27,4 +27,4 @@ The user approved hosting public demo data only. Hosted mode opens to the invent
 
 ## Public example update (19 November 2026)
 
-The user approved making episodes 1–5 of the supplied show public: the landing page offers them as a downloadable zip, and the landing demo editor shows one recorded run of episode 1. The studio's hosted public demo and its single-file reanalysis gate still use Night Platform.
+The user approved making episodes 1–10 of the supplied show public: the landing page offers them as a downloadable zip, and the landing demo editor shows one recorded run of episode 1. The studio's hosted public demo and its single-file reanalysis gate still use Night Platform.
