@@ -15,8 +15,8 @@ test("catalog offers only free structured text models with adequate context and 
     entry("test/short:free",{top_provider:{max_completion_tokens:1000}}),entry("test/image:free",{architecture:{input_modalities:["text"],output_modalities:["image"]}}),
     entry("test/mandatory:free",{reasoning:{mandatory:true}}),
   ]),credentials);
-  expect(catalog.models.map(model=>model.id)).toEqual(["gemini-3.6-flash","test/good:free"]);
-  expect(catalog.models[1]?.configured).toBe(true);
+  expect(catalog.models.map(model=>model.id)).toEqual(["gemini-3.6-flash","openai/gpt-oss-120b","test/good:free"]);
+  expect(catalog.models[2]?.configured).toBe(true);
   expect(JSON.stringify(catalog)).not.toContain(credentials.OPENROUTER_API_KEY);
 });
 
@@ -36,9 +36,15 @@ test("selection rejects forged, paid and missing-key models before any inference
 test("catalog failures keep Gemini available and cannot authorize an OpenRouter model",async()=>{
   const failing=async()=>new Response("offline",{status:503});
   const catalog=await readModelCatalog(failing,credentials);
-  expect(catalog.models.map(model=>model.id)).toEqual(["gemini-3.6-flash"]);
+  expect(catalog.models.map(model=>model.id)).toEqual(["gemini-3.6-flash","openai/gpt-oss-120b"]);
   expect(catalog.warning).toContain("OpenRouter");
   await expect(resolveFreeModel("test/good:free",failing,credentials)).rejects.toThrow("available");
+});
+
+test("Groq is enabled only with its key, confirmed free plan and zero paid allowance",async()=>{
+  const env={GROQ_API_KEY:"synthetic-groq-key",GROQ_FREE_PLAN_CONFIRMED:"true",ANALYSIS_BUDGET_USD:"0"};
+  expect((await readModelCatalog(fetcher([]),env)).models.find(model=>model.provider==="groq")?.configured).toBe(true);
+  for(const setting of [{...env,GROQ_API_KEY:""},{...env,GROQ_FREE_PLAN_CONFIRMED:"false"},{...env,ANALYSIS_BUDGET_USD:"1"}])expect((await readModelCatalog(fetcher([]),setting)).models.find(model=>model.provider==="groq")?.configured).toBe(false);
 });
 
 test("HTTP routes deny remote model access and forged paid IDs",async()=>{

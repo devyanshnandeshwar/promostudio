@@ -22,7 +22,7 @@ export function ModelPicker({value,onChange,disabled}:{value:string;onChange:(id
     </select></label>
     <button type="button" className="quiet-button" disabled={disabled||loading} onClick={()=>setRevision(value=>value+1)}>{loading?"Loading models…":"Refresh models"}</button>
     <p className="fine-print">Free models only. Scripts go to the selected provider. Selection stays fixed during a batch.</p>
-    {models.some(model=>model.provider==="openrouter"&&!model.configured)&&<p className="fine-print">To enable OpenRouter, add your key to OPENROUTER_API_KEY in the server’s .env.local and restart. Extra keys do not add quota.</p>}
+    {models.some(model=>!model.configured)&&<p className="fine-print">Unavailable providers need their key and free-tier settings in the server environment. Extra keys do not add quota.</p>}
     {warning&&<p role="status">{warning}</p>}
   </div>;
 }

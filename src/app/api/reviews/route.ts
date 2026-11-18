@@ -1,6 +1,7 @@
 import {z} from "zod";
 import {CandidateReviewSchema} from "@/lib/contracts";
-import {isLocalResultsRequest,loadResults} from "@/lib/results";
+import {loadResults} from "@/lib/results";
+import {isStudioRequest} from "@/lib/studio-access";
 import {recordReview} from "@/lib/review";
 import {readShowRun} from "@/lib/show-run";
 import {recordUploadReview} from "@/lib/upload-review";
@@ -11,7 +12,7 @@ const headers={"Cache-Control":"private, no-store","Cross-Origin-Resource-Policy
 const requestSchema=CandidateReviewSchema.omit({timestamp:true}).extend({source:z.enum(["saved","upload"]),runId:z.uuid(),candidateId:z.string().min(1).max(256),reviewer:CandidateReviewSchema.shape.reviewer.max(120),note:CandidateReviewSchema.shape.note.max(2000)});
 const failure=(status:number,message:string)=>Response.json({error:{message}},{status,headers});
 export async function POST(request:Request){
-  if(process.env.PUBLIC_DEMO==="true"||!isLocalResultsRequest(request))return failure(403,"Human review is available in the local studio only.");
+  if(process.env.PUBLIC_DEMO==="true"||!isStudioRequest(request))return failure(403,"Sign in to the studio to save a review.");
   if(!request.headers.get("content-type")?.startsWith("application/json"))return failure(415,"Send a JSON review.");
   const reader=request.body?.getReader();if(!reader)return failure(400,"A review is required.");
   let text="";let bytes=0;const decoder=new TextDecoder();

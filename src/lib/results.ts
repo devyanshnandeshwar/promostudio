@@ -5,21 +5,6 @@ import {EpisodeSchema} from "./contracts";
 import {ResultsSchema,type Results,type CandidateView} from "./results-contract";
 import {episodeStatus,readAttemptResult,ShowReportSchema,ShowRunSchema} from "./show-run";
 
-function localHost(value:string):boolean{
-  if(["::1","::ffff:127.0.0.1"].includes(value))return true;
-  try{const url=new URL(`http://${value}`);return ["localhost","127.0.0.1","[::1]"].includes(url.hostname)&&!url.username&&!url.password&&url.pathname==="/"&&!url.search&&!url.hash;}catch{return false;}
-}
-
-export function isLocalResultsRequest(request:Request):boolean{
-  const url=new URL(request.url);const host=request.headers.get("host")??url.host;
-  if(!localHost(url.host)||!localHost(host)||request.headers.get("sec-fetch-site")==="cross-site")return false;
-  for(const header of ["x-forwarded-for","x-forwarded-host"]){const value=request.headers.get(header);if(value&&!value.split(",").every(part=>localHost(part.trim())))return false;}
-  if(request.headers.has("forwarded"))return false;
-  const origin=request.headers.get("origin");
-  if(origin){try{const parsed=new URL(origin);if(parsed.host!==host||!["http:","https:"].includes(parsed.protocol))return false;}catch{return false;}}
-  return true;
-}
-
 export async function loadResults(directory:string):Promise<Results>{
   const root=await realpath(directory);const manifest=await readFile(join(root,"run.json"),"utf8");const run=ShowRunSchema.parse(JSON.parse(manifest));
   const statuses=run.episodes.map(episodeStatus);

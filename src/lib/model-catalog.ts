@@ -1,5 +1,5 @@
 import {z} from "zod";
-import {GEMINI_MODEL,ModelCatalogSchema,OpenRouterFreeIdSchema,type ModelOption} from "./model-options";
+import {GEMINI_MODEL,GROQ_MODEL,ModelCatalogSchema,OpenRouterFreeIdSchema,type ModelOption} from "./model-options";
 
 export const OPENROUTER_ENDPOINT="https://openrouter.ai/api/v1/chat/completions";
 type CatalogFetch=(url:string,init:RequestInit)=>Promise<Response>;
@@ -10,7 +10,10 @@ export class ModelSelectionError extends Error{
 
 export async function readModelCatalog(fetcher:CatalogFetch=fetch,env:Record<string,string|undefined>=process.env){
   const freeBudget=Number(env.ANALYSIS_BUDGET_USD)===0;
-  const models:ModelOption[]=[{id:GEMINI_MODEL,name:"Google · Gemini 3.6 Flash (free tier)",provider:"google",configured:!!env.GEMINI_API_KEY?.trim()&&env.GEMINI_FREE_PLAN_CONFIRMED==="true"&&freeBudget}];
+  const models:ModelOption[]=[
+    {id:GEMINI_MODEL,name:"Google · Gemini 3.6 Flash (free tier)",provider:"google",configured:!!env.GEMINI_API_KEY?.trim()&&env.GEMINI_FREE_PLAN_CONFIRMED==="true"&&freeBudget},
+    {id:GROQ_MODEL,name:"Groq · GPT OSS 120B (free tier)",provider:"groq",configured:!!env.GROQ_API_KEY?.trim()&&env.GROQ_FREE_PLAN_CONFIRMED==="true"&&freeBudget},
+  ];
   let warning:string|null=null;
   try{
     const key=env.OPENROUTER_API_KEY?.trim();
@@ -26,14 +29,14 @@ export async function readModelCatalog(fetcher:CatalogFetch=fetch,env:Record<str
       if(model.reasoning?.mandatory)continue;
       models.push({id:model.id,name:`OpenRouter · ${model.name}`,provider:"openrouter",configured:!!key&&freeBudget,disableReasoning:model.supported_parameters.includes("reasoning")});
     }
-    models.splice(1,models.length-1,...models.slice(1).sort((a,b)=>a.name.localeCompare(b.name)));
-  }catch{warning="OpenRouter's free-model catalog could not be loaded. Gemini is still listed; refresh to try again.";}
+    models.splice(2,models.length-2,...models.slice(2).sort((a,b)=>a.name.localeCompare(b.name)));
+  }catch{warning="OpenRouter's free-model catalog could not be loaded. Gemini and Groq are still listed; refresh to try again.";}
   return ModelCatalogSchema.parse({models,warning});
 }
 
 export async function resolveFreeModel(id:string,fetcher:CatalogFetch=fetch,env:Record<string,string|undefined>=process.env){
   if(!OpenRouterFreeIdSchema.safeParse(id).success)throw new ModelSelectionError("MODEL_UNAVAILABLE","Choose an explicit OpenRouter free model; paid models are disabled.");
-  if(!env.OPENROUTER_API_KEY?.trim())throw new ModelSelectionError("MISSING_CREDENTIAL","Set OPENROUTER_API_KEY in the server's .env.local before using OpenRouter.");
+  if(!env.OPENROUTER_API_KEY?.trim())throw new ModelSelectionError("MISSING_CREDENTIAL","Set OPENROUTER_API_KEY in the server environment before using OpenRouter.");
   if(Number(env.ANALYSIS_BUDGET_USD)!==0)throw new ModelSelectionError("FREE_PLAN_REQUIRED","OpenRouter analysis requires zero paid allowance.");
   const selected=(await readModelCatalog(fetcher,env)).models.find(model=>model.id===id&&model.provider==="openrouter"&&model.configured);
   if(!selected)throw new ModelSelectionError("MODEL_UNAVAILABLE","This model is no longer available as a compatible free model. Refresh models and choose another.");
