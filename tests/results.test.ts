@@ -5,6 +5,7 @@ import {createShowFixture} from "./helpers/show-fixture";
 import {runShow} from "../src/lib/show-run";
 import {isLocalResultsRequest,loadResults} from "../src/lib/results";
 import {GET} from "../src/app/api/results/route";
+import {applyReviews} from "../src/lib/review-results";
 import {formatTimelineTime} from "../src/lib/results-contract";
 
 const fixtures:Awaited<ReturnType<typeof createShowFixture>>[]=[];
@@ -47,4 +48,15 @@ test("results route denies non-local reads before touching data and disables res
     const response=await GET(new Request("http://localhost:3000/api/results"));expect(response.status).toBe(200);expect(response.headers.get("cache-control")).toContain("no-store");expect(response.headers.get("cross-origin-resource-policy")).toBe("same-origin");
     delete process.env.RESULTS_RUN_DIRECTORY;expect((await GET(new Request("http://localhost:3000/api/results"))).status).toBe(404);
   }finally{if(previous===undefined)delete process.env.RESULTS_RUN_DIRECTORY;else process.env.RESULTS_RUN_DIRECTORY=previous;}
+});
+
+test("saved partial clips stay unranked when human reviews rebuild the shortlist",async()=>{
+  const fixture=await setup();fixture.partial.add(fixture.ids[1]!);await runShow(fixture);
+  const result=await loadResults(fixture.outputDirectory);
+  const partial=result.candidates.find(candidate=>candidate.episodeId===fixture.ids[1]);
+  expect(partial).toBeDefined();expect(partial?.shortlistRank).toBeNull();
+  expect(partial?.analysisComplete).toBe(false);
+  const reviewed=applyReviews(result,[{candidateId:partial!.id,decision:"approved",reviewer:"Synthetic editor",note:"Checked synthetic evidence.",timestamp:"2026-11-18T12:00:00Z"}]);
+  expect(reviewed.candidates.find(candidate=>candidate.id===partial!.id)?.shortlistRank).toBeNull();
+  expect(reviewed.candidates.filter(candidate=>candidate.shortlistRank!==null)).toHaveLength(1);
 });

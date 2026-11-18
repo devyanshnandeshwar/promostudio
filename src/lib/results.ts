@@ -36,7 +36,7 @@ export async function loadResults(directory:string):Promise<Results>{
     const relevant=report.allCandidates.filter(candidate=>candidate.episodeId===entry.episodeId);if(!relevant.length)continue;
     const attempt=entry.attempts.at(-1);if(!attempt)throw new Error("Saved candidate source missing.");
     const analysis=await readAttemptResult(root,index,attempt);const episode=EpisodeSchema.parse(JSON.parse(await readFile(join(analysis.artifactDirectory,"episode.json"),"utf8")));
-    for(const candidate of relevant){const rank=report.top10.findIndex(item=>item.id===candidate.id);candidates.push({...candidate,episodeTitle:episode.title,episodeDurationMs:episode.durationMs,clipEvents:episode.events.filter(event=>candidate.sourceEventIds.includes(event.id)),review:reviews.get(candidate.id)??null,shortlistRank:rank<0?null:rank+1});}
+    for(const candidate of relevant){const rank=report.top10.findIndex(item=>item.id===candidate.id);candidates.push({...candidate,analysisComplete:analysis.status==="succeeded",episodeTitle:episode.title,episodeDurationMs:episode.durationMs,clipEvents:episode.events.filter(event=>candidate.sourceEventIds.includes(event.id)),review:reviews.get(candidate.id)??null,shortlistRank:rank<0?null:rank+1});}
   }
   if(await readFile(join(root,"run.json"),"utf8")!==manifest)throw new Error("Saved run changed during audit; refresh the results.");
   return ResultsSchema.parse({...common,reportId:basename(run.reportPath,".json"),generatedAt:report.createdAt,rankingStatus:report.rankingStatus,candidates});

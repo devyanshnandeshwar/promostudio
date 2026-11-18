@@ -6,6 +6,7 @@ import {z} from "zod";
 import {analysisWindows, qualifyCandidate, resolveSuggestions} from "./analyze";
 import {CandidateSuggestionSchema, ClipAssessmentSchema, EpisodeAnalysisSchema, EpisodeSchema, PromoCandidateSchema, type Episode, type PromoCandidate} from "./contracts";
 import {ModelConfigSchema} from "./model";
+import {parseProviderJson} from "./provider-json";
 import {buildReport, configurationHash, episodeStatus, inputFiles, readAttemptResult, readShowRun, readSource, ShowReportSchema} from "./show-run";
 
 const json = async (path: string): Promise<unknown> => JSON.parse(await readFile(path, "utf8"));
@@ -75,7 +76,11 @@ export async function auditRun(directory: string): Promise<{ok: boolean; final: 
           try {
             const envelope = z.object({choices: z.array(z.object({message: z.object({content: z.string()})})).optional(), error: z.object({failed_generation: z.string()}).optional()}).parse(await json(join(child, response)));
             const content = envelope.choices?.[0]?.message.content ?? envelope.error?.failed_generation;
-            if (content) { const value: unknown = JSON.parse(content); outputs.push(value); if (CandidateSuggestionSchema.safeParse(value).success) outputs.push({candidates: [value]}); decoded.push(...outputs); }
+            if (content) {
+              const closure=parseProviderJson(content);
+              if(closure.appended)assert.deepEqual(await json(join(child,`closed-json-${number}.json`)),{text:closure.text,appended:closure.appended},"JSON closure differs from the raw provider response");
+              const value:unknown=closure.value;outputs.push(value);if(CandidateSuggestionSchema.safeParse(value).success)outputs.push({candidates:[value]});decoded.push(...outputs);
+            }
           } catch { /* Invalid raw responses are preserved and must not supply accepted content. */ }
         }
         if (result.status === "succeeded") {

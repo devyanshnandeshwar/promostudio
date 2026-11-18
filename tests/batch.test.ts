@@ -15,6 +15,20 @@ async function setup(withCandidate = false) {
   const fixture = await createShowFixture(withCandidate); roots.push(fixture.root); servers.push(fixture.server); return fixture;
 }
 
+test("audit derives closing-bracket normalization from raw responses and rejects a changed record",async()=>{
+  const fixture=await setup(true);
+  const proxy=Bun.serve({hostname:"127.0.0.1",port:0,async fetch(request){
+    const response=await fetch(fixture.server.url,{method:"POST",headers:{"content-type":"application/json"},body:await request.text()});
+    const value=await response.json();value.choices[0].message.content=value.choices[0].message.content.slice(0,-1)+"\n\t";return Response.json(value);
+  }});servers.push(proxy);
+  await runShow({...fixture,config:{...fixture.config,endpoint:proxy.url.href}});
+  expect((await auditRun(fixture.outputDirectory)).ok).toBe(true);
+  const matches=await Array.fromAsync(new Bun.Glob("**/closed-json-*.json").scan({cwd:fixture.outputDirectory,absolute:true}));
+  expect(matches.length).toBeGreaterThan(0);const path=matches[0];if(!path)throw new Error("Missing closure record");
+  await writeFile(path,JSON.stringify({text:'{"fabricated":true}',appended:"}"}));
+  expect((await auditRun(fixture.outputDirectory)).ok).toBe(false);
+});
+
 test("accounts for every episode, preserves empty successes, and resumes without repeating successful work", async () => {
   const fixture = await setup();
   const first = await runShow(fixture);

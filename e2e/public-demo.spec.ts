@@ -27,7 +27,7 @@ try{
     check(await page.locator('.candidate-choice').count()===1,'Demo did not show its single recorded cut');
     check((await page.locator('body').innerText()).includes('Not human reviewed'),'Human review label missing');
     await page.getByLabel('View',{exact:true}).selectOption('all');await page.locator('.source-details>summary').click();await page.getByText('EVACUATE',{exact:false}).first().waitFor();
-    const reviewPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Download review JSON'}).click();await(await reviewPromise).saveAs(${JSON.stringify(join(output,"phase-7-review.json"))});
+    check(await page.getByRole('button',{name:'Approve clip',exact:true}).count()===0,'Public demo exposes review mutation');await page.locator('.run-details>summary').click();const reviewPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Download review JSON'}).click();await(await reviewPromise).saveAs(${JSON.stringify(join(output,"phase-7-review.json"))});
     const rawPromise=page.waitForEvent('download');await page.getByRole('link',{name:'Download recorded analysis outputs'}).click();await(await rawPromise).saveAs(${JSON.stringify(join(output,"phase-7-raw.json"))});
     await page.locator('.upload-panel>summary').click();await page.getByRole('heading',{name:'Reanalyze the public example.'}).waitFor();
     await page.getByLabel('Episode screenplay').setInputFiles({name:'unapproved.txt',mimeType:'text/plain',buffer:Buffer.from('Invented unsupported input')});

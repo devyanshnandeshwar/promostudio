@@ -81,7 +81,7 @@ export async function readSource(path: string): Promise<Source> {
 }
 export function configurationHash(config: ModelConfig): string { const {outputDirectory: _output, ...settings} = config; return sha256(JSON.stringify(settings)); }
 async function pipelineHash(): Promise<string> {
-  const files = await Promise.all(["./analyze.ts", "./model.ts", "./parse-script.ts"].map(file => readFile(new URL(file, import.meta.url), "utf8")));
+  const files = await Promise.all(["./analyze.ts", "./model.ts", "./provider-json.ts", "./parse-script.ts"].map(file => readFile(new URL(file, import.meta.url), "utf8")));
   return sha256(JSON.stringify({files, prompt: PROMPT_VERSION, schema: SCHEMA_VERSION, wire: [CandidateSuggestionSchema, ClipAssessmentSchema, EpisodeSchema, PromoCandidateSchema, EpisodeAnalysisSchema].map(schema => z.toJSONSchema(schema))}));
 }
 

@@ -6,7 +6,7 @@ services:
     branch: main
     region: singapore
     numInstances: 1
-    autoDeployTrigger: 'off'
+    autoDeployTrigger: checksPass
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /api/results
@@ -16,8 +16,6 @@ services:
       - key: ANALYSIS_BUDGET_USD
         value: '0'
       - key: GEMINI_FREE_PLAN_CONFIRMED
-        value: 'true'
-      - key: GEMINI_API_KEY
-        sync: false
+        value: 'false'
       - key: RESULTS_RUN_DIRECTORY
         value: ''

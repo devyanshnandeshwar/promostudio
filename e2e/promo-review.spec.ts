@@ -12,27 +12,32 @@ const root=process.cwd();const wrapper=join(homedir(),".codex/skills/playwright/
 const command=await Bun.file(wrapper).exists()?[wrapper]:["npx","--yes","--package","@playwright/cli","playwright-cli"];
 const fixture=await createShowFixture(true);const output=resolve("output/playwright");await mkdir(output,{recursive:true});
 const port=3105;const base=`http://127.0.0.1:${port}`;let server:ReturnType<typeof Bun.spawn>|undefined;
-async function cli(...args:string[]){const child=Bun.spawn([...command,"--session=kuku-phase5",...args],{stdout:"pipe",stderr:"pipe",env:{...process.env,GROQ_API_KEY:"",GEMINI_API_KEY:"",PUBLIC_DEMO:"false"}});const [stdout,stderr,code]=await Promise.all([new Response(child.stdout).text(),new Response(child.stderr).text(),child.exited]);if(code!==0||stdout.includes("### Error"))throw new Error((stdout+stderr).slice(-4500));return stdout;}
+async function cli(...args:string[]){
+  if(args[0]==="run-code"&&args[1]){const codeFile=join(output,"promo-review-browser.js");await writeFile(codeFile,args[1]);args=["run-code","--filename",codeFile];}
+  const child=Bun.spawn([...command,"--session=kuku-phase5",...args],{stdout:"pipe",stderr:"pipe",env:{...process.env,GROQ_API_KEY:"",GEMINI_API_KEY:"",PUBLIC_DEMO:"false"}});const [stdout,stderr,code]=await Promise.all([new Response(child.stdout).text(),new Response(child.stderr).text(),child.exited]);if(code!==0||stdout.includes("### Error"))throw new Error((stdout+stderr).slice(-4500));return stdout;}
 try{
   const path=join(fixture.inputDirectory,"b.txt");await writeFile(path,(await readFile(path,"utf8")).replace("The console lights up","The backup console flashes red"));
-  await runShow({...fixture,onProgress(event){if(event.event==="finished"&&event.fileName==="a.txt"){const template=fixture.template.candidates[0];template.scores.hook=4;template.hook.explanation="An urgent signal demands immediate attention.";template.rationale="A future-dated transmission makes the warning urgent.";template.emotionalBeats[0].characterEmotion="Fear";}}});
+  await runShow({...fixture,onProgress(event){if(event.event==="finished"&&event.fileName==="a.txt"){const template=fixture.template.candidates[0];template.scores.hook=4;template.hook.explanation="An urgent signal demands immediate attention. In an empty radio station, the console lights up and three deliberate knocks break through the static. The operator discovers a transmission log dated tomorrow, making the warning feel immediate and personal.";template.rationale="A future-dated transmission makes the warning urgent.";template.emotionalBeats[0].characterEmotion="Fear";}}});
   const example=await readFile("public/examples/night-platform.txt","utf8");
   const uploadRequest=()=>{const form=new FormData();form.append("file",new File([example],"night-platform.txt"));return new Request("http://localhost:3000/api/analyze",{method:"POST",body:form});};
   const uploadSettings={rootDirectory:join(fixture.root,"uploads"),cooldownMs:0,bodyTimeoutMs:30000,config:{...fixture.config,spendingLimitUsd:0,freePlanConfirmed:true}};
   const uploadBody=await(await handleEpisodeUpload(uploadRequest(),uploadSettings)).text();
   const showFolder=join(output,"Synthetic Show");await rm(showFolder,{recursive:true,force:true});await mkdir(join(showFolder,"extras"),{recursive:true});
   await writeFile(join(showFolder,"episode-01.txt"),example);await writeFile(join(showFolder,"broken.txt"),example.replace(/Scene start: 00:00\.000\r?\n/,""));await writeFile(join(showFolder,"extras","notes.md"),"Not a script.");
+  const batchFolder=join(output,"Batch Show");await rm(batchFolder,{recursive:true,force:true});await mkdir(batchFolder,{recursive:true});
+  for(let index=1;index<=5;index++)await writeFile(join(batchFolder,`episode-0${index}.txt`),example.replace("EPISODE NUMBER: Night Platform — Episode 1",`EPISODE NUMBER: Batch Episode ${index}`));
   const failedProvider=Bun.serve({hostname:"127.0.0.1",port:0,fetch(){return new Response("Synthetic unavailable provider",{status:503});}});
   let uploadFailureBody:string;try{uploadFailureBody=await(await handleEpisodeUpload(uploadRequest(),{...uploadSettings,config:{...uploadSettings.config,endpoint:failedProvider.url.href}})).text();}finally{failedProvider.stop(true);}
   fixture.server.stop(true);
   server=Bun.spawn([process.execPath,"run","start","--port",String(port)],{cwd:root,env:{...process.env,RESULTS_RUN_DIRECTORY:fixture.outputDirectory,GROQ_API_KEY:"",GEMINI_API_KEY:"",GROQ_FREE_PLAN_CONFIRMED:"false",GEMINI_FREE_PLAN_CONFIRMED:"false",PUBLIC_DEMO:"false"},stdout:"pipe",stderr:"pipe"});
   let ready=false;for(let index=0;index<80;index++){try{if((await fetch(base)).ok){ready=true;break;}}catch{}await Bun.sleep(250);}assert(ready,"Production server did not start");
-  const productionResults=await fetch(base+"/api/results",{signal:AbortSignal.timeout(15000)});assert.equal(productionResults.status,200,"Production results endpoint failed");ResultsSchema.parse(await productionResults.json());
+  const productionResults=await fetch(base+"/api/results",{signal:AbortSignal.timeout(15000)});assert.equal(productionResults.status,200,"Production results endpoint failed");const initialResults=ResultsSchema.parse(await productionResults.json());
   const noLiveCalls=new FormData();noLiveCalls.append("file",new File([example],"night-platform.txt"));assert.equal((await fetch(base+"/api/analyze",{method:"POST",body:noLiveCalls})).status,503,"Browser-test server unexpectedly permits live inference");
   await cli("open",base,"--browser","chrome");
   const result=await cli("run-code",`async page => {
     const check=(value,message)=>{if(!value)throw new Error(message)};
     const errors=[];page.on('pageerror',error=>errors.push(error.message));
+    await page.route('**/api/models',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({models:[{id:'gemini-3.6-flash',name:'Google · Gemini (free tier)',provider:'google',configured:true},{id:'test/structured:free',name:'OpenRouter · Test structured (free)',provider:'openrouter',configured:true}],warning:null})}));
     await page.getByRole('heading',{level:1,name:'Find the moment. Make them watch.'}).waitFor({timeout:7000});
     check(await page.locator('article[data-candidate-id]').count()===0,'Landing exposes the workspace');
     const preview=page.getByRole('img',{name:'Night Platform example in Promo Studio, showing a suggested cut and its source-backed story beats.'});
@@ -54,18 +59,44 @@ try{
     const response=await page.request.get('${base}/api/results');check(response.status()===200,'Local results were denied');const data=await response.json();
     check(data.candidates.length===2,'Expected two synthetic candidates');check(data.rankingStatus==='final','Synthetic run should be complete');
     const first=data.candidates.find(candidate=>candidate.shortlistRank===1);check(await page.locator('article').getAttribute('data-candidate-id')===first.id,'Initial selection does not follow saved rank');
+    await page.setViewportSize({width:1440,height:1050});
+    await page.getByRole('table',{name:'Clip scoreboard'}).waitFor({timeout:5000});
+    for(const name of ['Rank','Clip','Score','Hook','Ending','AI model','Human review'])check(await page.getByRole('columnheader',{name,exact:true}).isVisible(),'Missing scoreboard column: '+name);
+    check(await page.locator('.full-analysis').getAttribute('open')===null,'Long analysis should start collapsed');
+    const prose=page.locator('.decision-brief section').first().locator('p');
+    check(await prose.evaluate(node=>parseFloat(getComputedStyle(node).fontSize)>=16&&getComputedStyle(node).webkitLineClamp==='none'&&node.scrollHeight<=node.clientHeight+1),'Decision description is small or truncated');
+    await page.locator('.full-analysis>summary').click();
+    check(await page.locator('.emotional-arc p').first().evaluate(node=>parseFloat(getComputedStyle(node).fontSize)>=16),'Expanded explanation is too small');
+    await page.locator('.full-analysis>summary').click();
+    await page.screenshot({path:${JSON.stringify(join(output,'scoreboard-desktop.png'))},fullPage:true});
+    for(const width of [720,390,320]){
+      await page.setViewportSize({width,height:844});
+      check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Scoreboard overflows page at '+width);
+      if(width<=700){
+        check(await page.locator('.scoreboard-table tbody tr').first().evaluate(row=>[...row.querySelectorAll('th,td')].every(cell=>{const rect=cell.getBoundingClientRect();return rect.left>=0&&rect.right<=innerWidth})),'Mobile comparison values are outside viewport');
+        check(await page.locator('.review-status').evaluate(node=>parseFloat(getComputedStyle(node).fontSize)>=13),'Mobile review status is too small');
+      }
+    }
+    await page.setViewportSize({width:390,height:844});
+    await page.evaluate(()=>document.documentElement.style.fontSize='200%');
+    check(await prose.evaluate(node=>parseFloat(getComputedStyle(node).fontSize)>=32&&node.scrollHeight<=node.clientHeight+1),'Descriptions do not respect user text size');
+    check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Enlarged text overflows mobile page');
+    check(await page.locator('.rubric-points dt').evaluateAll(nodes=>nodes.every(node=>node.scrollWidth<=node.clientWidth)),'Enlarged score labels overlap adjacent columns');
+    await page.evaluate(()=>document.documentElement.style.removeProperty('font-size'));
+    await page.screenshot({path:${JSON.stringify(join(output,'scoreboard-mobile.png'))},fullPage:true});
     for(const candidate of data.candidates){
       await page.locator('.candidate-choice').filter({hasText:candidate.episodeTitle}).click();
       const article=page.locator('article');check(await article.getAttribute('data-candidate-id')===candidate.id,'Selection ID is stale');
       check(await article.locator('h2').textContent()===candidate.episodeTitle,'Episode heading is stale');
       const text=await article.textContent();for(const field of [candidate.hook.explanation,candidate.cliffhanger.explanation,candidate.rationale,candidate.audienceAppeal,candidate.standaloneExplanation,candidate.emotionalBeats[0].characterEmotion])check(text.includes(field),'Selected candidate fields do not agree');
-      await article.locator('summary').click();check(await article.locator('.source-details').textContent().then(text=>text.includes(candidate.clipEvents[0].text)),'Source evidence is stale');
+      await article.locator('.source-details>summary').click();check(await article.locator('.source-details').textContent().then(text=>text.includes(candidate.clipEvents[0].text)),'Source evidence is stale');
     }
     await page.getByLabel('View',{exact:true}).selectOption('all');
     const alarm=data.candidates.find(candidate=>candidate.emotionalBeats[0].characterEmotion==='Alarm');
     await page.getByLabel('Episode',{exact:true}).selectOption(alarm.episodeId);await page.getByLabel('Character emotion').selectOption('Fear');
     await page.getByText('No cuts match these filters.').waitFor();check(await page.locator('article').count()===0,'Filtered-out selection remained visible');
     await page.getByRole('button',{name:'Show all candidates'}).click();check(await page.locator('.candidate-choice').count()===2,'Reset filters failed');
+    await page.locator('.run-details>summary').click();
     const downloadPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Download review JSON'}).click();const download=await downloadPromise;
     check(download.suggestedFilename().includes(data.runId)&&download.suggestedFilename().includes(data.reportId),'Download identity changed');await download.saveAs(${JSON.stringify(join(output,"phase-5-download.json"))});
     await page.setViewportSize({width:1440,height:1050});await page.screenshot({path:${JSON.stringify(join(output,"phase-5-desktop.png"))},fullPage:true});
@@ -84,29 +115,80 @@ try{
     check(errors.length===0,'Runtime errors while handling states: '+errors.join('; '));
     const uploadBody=${JSON.stringify(uploadBody)};
     await page.setViewportSize({width:1440,height:1050});await page.getByRole('button',{name:'Back to your scripts'}).click();check(!new URL(page.url()).search,'Scripts view kept the saved-run address');
-    let uploads=0;await page.route('**/api/analyze',async route=>{uploads++;await new Promise(resolve=>setTimeout(resolve,200));await route.fulfill({status:200,contentType:'application/x-ndjson',body:uploadBody})});
+    let uploads=0;let releaseUpload=()=>{};const uploadGate=new Promise(resolve=>{releaseUpload=resolve;});await page.route('**/api/analyze*',async route=>{uploads++;await uploadGate;await route.fulfill({status:200,contentType:'application/x-ndjson',body:uploadBody})});
     await page.getByLabel('Episode file').setInputFiles(${JSON.stringify(resolve('public/examples/night-platform.txt'))});await page.getByText('Parsed',{exact:true}).waitFor();
-    await page.getByRole('button',{name:'Analyse Night Platform — Episode 1'}).click();await page.locator('article[data-candidate-id]').waitFor();
+    await page.getByRole('button',{name:'Analyse Night Platform — Episode 1'}).click();
+    try{
+      const progress=page.getByRole('progressbar',{name:'Analysing Night Platform — Episode 1'});await progress.waitFor({timeout:5000});
+      check(await progress.getAttribute('aria-valuenow')===null,'Progress invents a completion percentage');
+      await page.emulateMedia({reducedMotion:'no-preference'});check(await progress.locator('span').evaluate(node=>getComputedStyle(node).animationName)==='analysis-sweep','Progress bar is not animated');
+      await page.screenshot({path:${JSON.stringify(join(output,"analysis-progress-desktop.png"))},fullPage:true});
+      await page.setViewportSize({width:390,height:844});check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Analysis progress overflows mobile');await page.screenshot({path:${JSON.stringify(join(output,"analysis-progress-mobile.png"))},fullPage:true});
+      await page.emulateMedia({reducedMotion:'reduce'});check(await progress.locator('span').evaluate(node=>getComputedStyle(node).animationName)==='none','Progress ignores reduced motion');
+      await page.emulateMedia({reducedMotion:'no-preference'});await page.setViewportSize({width:1440,height:1050});
+    }finally{releaseUpload();}
+    await page.locator('article[data-candidate-id]').waitFor();check(await page.getByRole('progressbar').count()===0,'Progress remained after completion');
     check(await page.locator('article h2').textContent()==='Night Platform — Episode 1','Uploaded cut heading missing');check(uploads===1,'Upload was accidentally submitted twice');
     const uploadedId=await page.locator('article').getAttribute('data-candidate-id');check(!data.candidates.some(candidate=>candidate.id===uploadedId),'New show reused a prepared candidate');
     const exportPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Download outputs for Night Platform — Episode 1'}).click();const exportDownload=await exportPromise;await exportDownload.saveAs(${JSON.stringify(join(output,"phase-6-upload-outputs.json"))});
     await page.getByRole('button',{name:'Open saved show run'}).click();await page.locator('article').waitFor();const preparedId=await page.locator('article').getAttribute('data-candidate-id');check(data.candidates.some(candidate=>candidate.id===preparedId),'Prepared show was replaced');
     await page.getByRole('button',{name:'Back to your scripts'}).click();check(await page.locator('article').getAttribute('data-candidate-id')===uploadedId,'Returning to scripts changed the upload result');
-    await page.unroute('**/api/analyze');await page.route('**/api/analyze',route=>route.fulfill({status:400,contentType:'application/json',body:JSON.stringify({error:{code:'INVALID_SCRIPT',message:'Line 4: Scene start is missing.'}})}));
+    await page.unroute('**/api/analyze*');await page.route('**/api/analyze*',route=>route.fulfill({status:400,contentType:'application/json',body:JSON.stringify({error:{code:'INVALID_SCRIPT',message:'Line 4: Scene start is missing.'}})}));
     await page.getByLabel('Episode file').setInputFiles(${JSON.stringify(resolve('public/examples/night-platform.txt'))});await page.getByText('Parsed',{exact:true}).waitFor();check(await page.locator('article').count()===0,'Loading new scripts kept earlier results');
     await page.getByRole('button',{name:'Analyse Night Platform — Episode 1'}).click();await page.getByText('Line 4: Scene start is missing.',{exact:true}).waitFor();check(await page.locator('article').count()===0,'Invalid upload displayed earlier results');
-    await page.unroute('**/api/analyze');await page.route('**/api/analyze',route=>route.fulfill({status:200,contentType:'application/x-ndjson',body:${JSON.stringify(uploadFailureBody)}}));await page.getByRole('button',{name:'Retry Night Platform — Episode 1'}).click();await page.getByText('The provider could not complete this analysis. Download its output for inspection, then retry.',{exact:true}).waitFor();check(await page.locator('article').count()===0,'Provider failure fabricated a cut');check(await page.getByRole('button',{name:'Download outputs for Night Platform — Episode 1'}).isVisible(),'Failed analysis outputs are not downloadable');
-    await page.unroute('**/api/analyze');let folderCalls=0;await page.route('**/api/analyze',route=>{folderCalls++;return route.fulfill(folderCalls===1?{status:429,contentType:'application/json',headers:{'Retry-After':'1'},body:JSON.stringify({error:{code:'UPLOAD_COOLDOWN',message:'Wait 1 seconds before another upload.'}})}:{status:200,contentType:'application/x-ndjson',body:uploadBody})});
+    await page.unroute('**/api/analyze*');await page.route('**/api/analyze*',route=>route.fulfill({status:200,contentType:'application/x-ndjson',body:${JSON.stringify(uploadFailureBody)}}));await page.getByRole('button',{name:'Retry Night Platform — Episode 1'}).click();await page.getByText('The provider could not complete this analysis. Download its output for inspection, then retry.',{exact:true}).waitFor();check(await page.locator('article').count()===0,'Provider failure fabricated a cut');check(await page.getByRole('button',{name:'Download outputs for Night Platform — Episode 1'}).isVisible(),'Failed analysis outputs are not downloadable');
+    const partial=JSON.parse(uploadBody.trim().split(String.fromCharCode(10)).at(-1)).outcome;partial.status='failed';partial.error={code:'INVALID_STRUCTURED_OUTPUT',message:'A later clip check returned invalid JSON.'};partial.results.coverage={total:1,succeeded:0,failed:1,pending:0};partial.results.rankingStatus='incomplete';for(const candidate of partial.results.candidates)candidate.shortlistRank=null;
+    await page.unroute('**/api/analyze*');await page.route('**/api/analyze*',route=>route.fulfill({status:200,contentType:'application/x-ndjson',body:JSON.stringify({event:'result',outcome:partial})+String.fromCharCode(10)}));
+    await page.getByRole('button',{name:'Retry Night Platform — Episode 1'}).click();await page.locator('article[data-candidate-id]').waitFor();await page.getByText('Analysis is incomplete. Partial results are available below.',{exact:true}).waitFor();
+    check((await page.getByLabel('View',{exact:true}).inputValue())==='all','Partial clips were hidden by shortlist filter');check((await page.locator('.scoreboard-rank').innerText())==='—','Partial failed result was ranked');check(await page.getByRole('button',{name:'Download outputs for Night Platform — Episode 1'}).isVisible(),'Partial failure archive missing');
+    await page.unroute('**/api/analyze*');let folderCalls=0;await page.route('**/api/analyze*',route=>{folderCalls++;return route.fulfill(folderCalls===1?{status:429,contentType:'application/json',headers:{'Retry-After':'1'},body:JSON.stringify({error:{code:'UPLOAD_COOLDOWN',message:'Wait 1 seconds before another upload.'}})}:{status:200,contentType:'application/x-ndjson',body:uploadBody})});
     await page.getByLabel('Show folder').setInputFiles(${JSON.stringify(showFolder)});await page.getByRole('heading',{name:'Synthetic Show',exact:true}).waitFor();await page.getByText('Parse failed',{exact:true}).waitFor();await page.waitForFunction(()=>!document.querySelector('.workbench-head p')?.textContent?.includes('checking'));
     const summary=await page.locator('.workbench-head p').first().textContent();check(summary.includes('2 scripts · 1 parsed · 1 failed · 1 other file ignored'),'Folder summary is wrong: '+summary);check(await page.getByLabel('Select broken').isDisabled(),'A script that failed to parse can be selected');
-    await page.getByRole('button',{name:'Analyse all'}).click();await page.getByText(/^Waiting [0-9]+s$/).waitFor();await page.locator('article[data-candidate-id]').waitFor({timeout:10000});check(folderCalls===2,'Cooldown was not retried exactly once');check(await page.locator('.status-pill.is-ok',{hasText:'Done'}).count()===1,'Folder episode did not finish');
+    await page.getByRole('button',{name:'Analyse next batch (1)'}).click();await page.getByText(/^Waiting [0-9]+s$/).waitFor();await page.locator('article[data-candidate-id]').waitFor({timeout:10000});check(folderCalls===2,'Cooldown was not retried exactly once');check(await page.locator('.status-pill.is-ok',{hasText:'Done'}).count()===1,'Folder episode did not finish');
     await page.locator('.rail-pick',{hasText:'broken'}).click();await page.getByText('This script could not be parsed.').waitFor();check(await page.locator('article').count()===0,'Parse failure pane kept another episode cut');
-    await page.unroute('**/api/analyze');
+    await page.unroute('**/api/analyze*');
+    let batchCalls=0;const batchOutcome=JSON.parse(uploadBody.trim().split(String.fromCharCode(10)).at(-1)).outcome;
+    await page.route('**/api/analyze*',async route=>{
+      const index=++batchCalls;await new Promise(resolve=>setTimeout(resolve,350));
+      if(index===5){await route.fulfill({status:200,contentType:'application/x-ndjson',body:${JSON.stringify(uploadFailureBody)}});return;}
+      const outcome=structuredClone(batchOutcome);if(index>=4){check(new URL(route.request().url()).searchParams.get('model')==='test/structured:free','Selected model not sent');outcome.results.model='test/structured:free';outcome.archive.model='test/structured:free';outcome.archive.provider='openrouter';}outcome.results.showTitle='Batch Episode '+index;outcome.archive.episodeId='batch-episode-'+index;
+      for(const candidate of outcome.results.candidates){candidate.id+='-batch-'+index;candidate.episodeId=outcome.archive.episodeId;candidate.episodeTitle=outcome.results.showTitle;candidate.scores.hook=index===4?4:2;candidate.scores.pacing=index===4?4:2;candidate.scoreTotal=Object.values(candidate.scores).reduce((sum,value)=>sum+value,0);}
+      await route.fulfill({status:200,contentType:'application/x-ndjson',body:JSON.stringify({event:'result',outcome})+String.fromCharCode(10)});
+    });
+    await page.getByLabel('Show folder').setInputFiles(${JSON.stringify(batchFolder)});
+    await page.getByRole('button',{name:'Analyse next batch (3)'}).waitFor({state:'visible'});await page.waitForFunction(()=>!document.querySelector('.workbench-head p')?.textContent?.includes('checking'));
+    await page.getByText('Select all left to analyse',{exact:true}).click();check(await page.getByRole('button',{name:'Analyse selected (3)'}).isVisible(),'Selected batch is not capped at three');
+    await page.getByRole('button',{name:'Analyse next batch (3)'}).click();
+    check(await page.getByLabel('Analysis model',{exact:true}).isDisabled(),'Model selection changed during a batch');await page.locator('article[data-candidate-id]').waitFor();check(await page.getByLabel('Episode',{exact:true}).inputValue()==='','Leaderboard was filtered to one episode');
+    await page.getByRole('button',{name:'Analyse next batch (2)'}).waitFor();await page.waitForFunction(()=>!document.querySelector('.workbench-actions button')?.disabled);
+    check(batchCalls===3,'A batch analysed more than three episodes');check(await page.locator('.candidate-choice').count()===3,'Leaderboard did not accumulate the first batch');
+    await page.getByLabel('Episode',{exact:true}).selectOption('batch-episode-1');await page.getByLabel('Character emotion',{exact:true}).selectOption({index:1});
+    await page.locator('.rail-pick',{hasText:'Batch Episode 4'}).click();await page.getByText('Not analysed yet.',{exact:false}).waitFor();await page.getByRole('button',{name:'Show leaderboard'}).click();
+    check(await page.getByLabel('Episode',{exact:true}).inputValue()===''&&await page.getByLabel('Character emotion',{exact:true}).inputValue()==='','Show leaderboard retained episode or emotion filters');
+    check(await page.locator('.candidate-choice').count()===3,'Returning from an unstarted episode lost the combined ranking');
+    await page.getByRole('button',{name:'Refresh models'}).click();await page.getByRole('button',{name:'Refresh models'}).waitFor();await page.getByLabel('Analysis model',{exact:true}).selectOption('test/structured:free');
+    await page.getByRole('button',{name:'Analyse selected (2)'}).click();await page.getByText('Batch paused.',{exact:true}).waitFor();
+    check(batchCalls===5,'Selected batch retried completed episodes or continued after failure');check(await page.locator('.candidate-choice').count()===4,'Failed batch discarded earlier cuts');
+    check((await page.locator('.candidate-choice').first().innerText()).includes('Batch Episode 4'),'Better cut did not move to first place');
+    check(await page.locator('article h2').innerText()==='Batch Episode 4','Leaderboard did not display the new top cut');check((await page.locator('article').innerText()).includes('test/structured:free'),'Model provenance missing from leaderboard');
+    await page.locator('.rail-pick',{hasText:'Batch Episode 5'}).click();await page.getByRole('button',{name:'Download outputs for Batch Episode 5'}).waitFor();
+    await page.getByRole('button',{name:'Show leaderboard'}).click();check(await page.locator('.candidate-choice').count()===4,'Returning to leaderboard kept the failed-episode filter');
+    await page.screenshot({path:${JSON.stringify(join(output,"manual-batch-leaderboard.png"))},fullPage:true});
+    await page.setViewportSize({width:390,height:844});check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Batch leaderboard overflows mobile');await page.screenshot({path:${JSON.stringify(join(output,"manual-batch-mobile.png"))},fullPage:true});
+    await page.unroute('**/api/analyze*');
+    await page.route('**/api/reviews',async route=>{const input=route.request().postDataJSON();check(input.source==='upload'&&input.runId===batchOutcome.results.runId,'Upload review lost analysis identity');await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({review:{candidateId:input.candidateId,decision:input.decision,reviewer:input.reviewer,note:input.note,timestamp:input.decision==='rejected'?'2026-11-18T12:01:00Z':'2026-11-18T12:02:00Z'}})});});
+    await page.setViewportSize({width:1440,height:1050});await page.locator('.human-review>summary').click();await page.getByLabel('Reviewer name').fill('Synthetic editor');await page.getByLabel('Review note').fill('The synthetic source supports this editorial decision.');
+    await page.getByRole('button',{name:'Reject clip',exact:true}).click();await page.locator('article .review-status').getByText('Human rejected',{exact:true}).waitFor();check(await page.locator('.scoreboard-table tr[data-selected=true] .scoreboard-rank').innerText()==='—','Rejected clip stayed ranked');
+    await page.getByRole('button',{name:'Approve clip',exact:true}).click();await page.locator('article .review-status').getByText('Human approved',{exact:true}).waitFor();check(await page.locator('.scoreboard-table tr[data-selected=true] .scoreboard-rank').innerText()==='1','Approved clip was not re-ranked');check((await page.locator('article .clip-total').innerText()).startsWith('16'),'Human review changed AI points');await page.unroute('**/api/reviews');
+    await page.getByRole('button',{name:'Open saved show run'}).click();await page.locator('article').waitFor();await page.locator('.candidate-choice').filter({hasText:first.episodeTitle}).click();await page.locator('.human-review>summary').click();await page.getByLabel('Reviewer name').fill('Synthetic editor');await page.getByLabel('Review note').fill('The synthetic source supports the selected opening and ending.');
+    await page.getByRole('button',{name:'Approve clip',exact:true}).click();await page.locator('article .review-status').getByText('Human approved',{exact:true}).waitFor();
+    const reviewed=await(await page.request.get('${base}/api/results')).json();check(reviewed.reportId!==data.reportId,'Human decision did not create a new snapshot');check(reviewed.candidates.find(candidate=>candidate.id===first.id).review.reviewer==='Synthetic editor','Human review was not persisted');
+    await page.reload();await page.locator('.candidate-choice').filter({hasText:first.episodeTitle}).click();await page.locator('article .review-status').getByText('Human approved',{exact:true}).waitFor();await page.locator('.human-review>summary').click();check(await page.getByLabel('Reviewer name').inputValue()==='Synthetic editor','Saved reviewer was not restored');
     check(errors.length===0,'Upload produced a browser runtime error: '+errors.join('; '));
     return {passed:true,candidates:data.candidates.length,runId:data.runId};
   }`);
   const resultBlock=result.match(/### Result\s*\n([^\n]+)/)?.[1];assert(resultBlock,"Browser result missing");const outcome:unknown=JSON.parse(resultBlock);assert(outcome&&typeof outcome==="object"&&"passed" in outcome&&outcome.passed===true,"Browser did not report success");
-  const saved=ResultsSchema.parse(JSON.parse(await readFile(join(output,"phase-5-download.json"),"utf8")));const served=ResultsSchema.parse(await(await fetch(base+"/api/results")).json());assert.deepEqual(saved,served);
+  const saved=ResultsSchema.parse(JSON.parse(await readFile(join(output,"phase-5-download.json"),"utf8")));assert.deepEqual(saved,initialResults);
   const exported=UploadArchiveSchema.parse(JSON.parse(await readFile(join(output,"phase-6-upload-outputs.json"),"utf8")));const expected=UploadEventSchema.parse(JSON.parse(uploadBody.trim().split("\n").at(-1)!));assert.equal(expected.event,"result");if(expected.event!=="result")throw new Error("Synthetic upload outcome missing");assert.deepEqual(exported,expected.outcome.archive);assert(exported.files.some(file=>/^response-\d+\.txt$/.test(file.name)));
   const html=await(await fetch(base)).text();assert(!html.includes("backup console")&&!html.includes("Synthetic Episode"),"Private fixture source was serialized into HTML");
   console.log("PASS: production browser selection, filters, evidence, exact download, mobile, keyboard, local access, upload success/failure/isolation/export and missing/error/empty/incomplete states; no inference server running.");

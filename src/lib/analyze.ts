@@ -77,7 +77,7 @@ export async function assessCandidate(episode: Episode, proposal: PromoCandidate
       unsupportedContext: candidate.unsupportedContext, unresolved: candidate.cliffhanger.unresolved, sexualOrSuggestive: candidate.contentFlags.sexualOrSuggestive}})};
 }
 
-export async function analyzeEpisode(episodeInput: Episode, context: { storyContext?: string }, config: ModelConfig): Promise<EpisodeAnalysis> {
+export async function analyzeEpisode(episodeInput: Episode, context: { storyContext?: string; onProgress?:(message:string)=>void }, config: ModelConfig): Promise<EpisodeAnalysis> {
   const episode = EpisodeSchema.parse(episodeInput);
   const run = await HostedModelRun.create(config);
   const candidates: PromoCandidate[] = [];
@@ -94,6 +94,7 @@ export async function analyzeEpisode(episodeInput: Episode, context: { storyCont
     const proposals: PromoCandidate[] = [];
     const seen = new Set<string>();
     for (const [windowIndex, window] of windows.entries()) {
+      context.onProgress?.(`Analysing script window ${windowIndex+1} of ${windows.length}. Waiting for the model response…`);
       const messages: Message[] = [
         {role: "system", content: generationPrompt},
         {role: "user", content: JSON.stringify({episodeId: episode.id, durationMs: episode.durationMs, window, eventColumns,
@@ -131,7 +132,8 @@ export async function analyzeEpisode(episodeInput: Episode, context: { storyCont
     }
     await run.save("suggestions.json", {candidates: suggestions});
     await run.save("source-resolved-suggestions.json", {candidates: qualifiedSuggestions});
-    for (const candidate of proposals) {
+    for (const [index,candidate] of proposals.entries()) {
+      context.onProgress?.(`Checking promo clip ${index+1} of ${proposals.length} against its source events…`);
       const assessment = await assessCandidate(episode, candidate, run);
       if (assessment.status === "accepted") candidates.push(assessment.candidate);
       else rejectedSuggestions.push(assessment.rejection);

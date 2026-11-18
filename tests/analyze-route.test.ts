@@ -29,6 +29,22 @@ test("streams a source-backed upload result and export without touching the prep
   const serialized=JSON.stringify(result);expect(serialized).not.toContain(fixture.root);expect(serialized).not.toContain("synthetic-batch-key");expect(serialized).not.toContain('"artifactDirectory"');expect(await readdir(fixture.outputDirectory).catch(()=>[])).toEqual([]);
 });
 
+test("upload progress names the active script window and clip check",async()=>{
+  const fixture=await setup();const response=await handleEpisodeUpload(request(fixture.text),fixture.settings);
+  const messages:string[]=[];await readUploadResponse(response,message=>{if(message)messages.push(message);});
+  expect(messages.some(message=>message.startsWith("Analysing script window 1 of "))).toBe(true);
+  expect(messages.some(message=>message.startsWith("Checking promo clip 1 of "))).toBe(true);
+});
+
+test("the browser receives a final result without waiting for the stream to close",async()=>{
+  const fixture=await setup();const raw=await(await handleEpisodeUpload(request(fixture.text),fixture.settings)).text();
+  let close=()=>{};let cancelled=false;
+  const response=new Response(new ReadableStream<Uint8Array>({start(controller){close=()=>controller.close();controller.enqueue(new TextEncoder().encode(raw));},cancel(){cancelled=true;}}));
+  const pending=readUploadResponse(response,()=>{});
+  try{const outcome=await Promise.race([pending,Bun.sleep(100).then(()=>null)]);expect(outcome?.status).toBe("succeeded");expect(cancelled).toBe(true);}
+  finally{try{close();}catch{}await pending.catch(()=>null);}
+});
+
 test("different uploaded shows keep separate source/run identities even with the same filename",async()=>{
   const fixture=await setup();const first=(await events(await handleEpisodeUpload(request(fixture.text),{...fixture.settings,cooldownMs:0}))).at(-1);
   const second=(await events(await handleEpisodeUpload(request(fixture.text.replace("The Last Signal","Another Story")),{...fixture.settings,cooldownMs:0}))).at(-1);

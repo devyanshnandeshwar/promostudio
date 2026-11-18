@@ -20,6 +20,31 @@ function setup(handler: (request: Request) => Response | Promise<Response>, over
   return {config,root};
 }
 const reply = (content: string) => Response.json({model:"openai/gpt-oss-120b",choices:[{message:{content},finish_reason:"stop"}],usage:{prompt_tokens:100,completion_tokens:20}});
+
+test("OpenRouter free requests pin zero-price structured routing and preserve model provenance",async()=>{
+  let body:Record<string,unknown>={};
+  const {config}=setup(async request=>{body=await request.json();return Response.json({model:"test/structured",choices:[{message:{content:'{"ok":true}'},finish_reason:"stop"}],usage:{prompt_tokens:100,completion_tokens:20}});},{model:"test/structured:free",freePlanConfirmed:true,spendingLimitUsd:0});
+  const run=await HostedModelRun.create(config);
+  expect(await run.request([{role:"user",content:"Synthetic protocol test"}],z.object({ok:z.boolean()}))).toEqual({ok:true});
+  expect(body.provider).toEqual({require_parameters:true,allow_fallbacks:false,max_price:{prompt:0,completion:0}});
+  expect(body.response_format).toMatchObject({type:"json_schema",json_schema:{strict:true}});
+  expect(body.max_tokens).toBe(4096);expect(body.reasoning_effort).toBeUndefined();expect(run.usage.estimatedCostUsd).toBe(0);
+  expect(JSON.parse(readFileSync(join(run.artifactDirectory,"manifest.json"),"utf8"))).toMatchObject({provider:"openrouter",model:"test/structured:free"});
+  expect(ModelConfigSchema.safeParse({...config,freePlanConfirmed:false,spendingLimitUsd:1}).success).toBe(false);
+});
+
+test("a reasoning-only response ending at the token limit is incomplete rather than a refusal",async()=>{
+  const {config}=setup(()=>Response.json({model:"openai/gpt-oss-120b",choices:[{message:{content:null,reasoning:"Synthetic reasoning only"},finish_reason:"length"}],usage:{prompt_tokens:10,completion_tokens:4096}}));
+  const run=await HostedModelRun.create(config);
+  await expect(run.request([{role:"user",content:"Synthetic"}],z.object({ok:z.boolean()}))).rejects.toMatchObject({code:"INCOMPLETE_OUTPUT"});
+});
+
+test("OpenRouter requests disable optional reasoning when selected from the catalog",async()=>{
+  let body:Record<string,unknown>={};
+  const {config}=setup(async request=>{body=await request.json();return Response.json({model:"test/thinking",choices:[{message:{content:'{"ok":true}'},finish_reason:"stop"}]});},{model:"test/thinking:free",freePlanConfirmed:true,spendingLimitUsd:0,disableReasoning:true});
+  const run=await HostedModelRun.create(config);expect(await run.request([{role:"user",content:"Synthetic"}],z.object({ok:z.boolean()}))).toEqual({ok:true});
+  expect(body.reasoning).toEqual({enabled:false});
+});
 function assessmentReply(fixture: string, review: {standaloneClarity:number;explanation:string;unsupportedContext:string[];unresolved:boolean;sexualOrSuggestive:boolean}) {
   const {episodeId:_episodeId,start:_start,end:_end,...assessment}=JSON.parse(fixture).candidates[0];
   assessment.scores.standaloneClarity=review.standaloneClarity;
@@ -144,6 +169,35 @@ test("fails after a second malformed model response instead of inventing an empt
   const run=await HostedModelRun.create(config);
   await expect(run.request(messages,schema)).rejects.toThrow();
   expect(calls).toBe(2);
+});
+
+test("missing closing brackets are locally normalized without consuming the hosted repair",async()=>{
+  let calls=0;const {config}=setup(()=>reply(++calls===1?'{"ok":true\n\t':'{"wrong":true'));
+  const run=await HostedModelRun.create(config);expect(await run.request(messages,schema)).toEqual({ok:true});expect(calls).toBe(1);
+  expect(readFileSync(join(run.artifactDirectory,"response-1.txt"),"utf8")).toContain('"content":"{\\"ok\\":true\\n\\t"');
+  expect(JSON.parse(readFileSync(join(run.artifactDirectory,"closed-json-1.json"),"utf8"))).toEqual({text:'{"ok":true\n\t}',appended:"}"});
+  await expect(run.request(messages,schema)).rejects.toThrow();expect(calls).toBe(3);
+});
+
+test("a bad generation and later bad clip assessment each get a bounded repair",async()=>{
+  const episode=parseEpisode(readFileSync(new URL("./fixtures/synthetic-episode.txt",import.meta.url),"utf8"),"repair-stages.txt");
+  const fixture=readFileSync(new URL("./fixtures/model-responses/valid.json",import.meta.url),"utf8").replace('"fixture"',JSON.stringify(episode.id)).replaceAll('"open"','"event-1"').replaceAll('"close"','"event-7"');
+  const hook=JSON.parse(fixture).candidates[0].hook;let calls=0;
+  const {config}=setup(()=>{
+    calls++;
+    if(calls===1)return reply('{"candidates":[{"episodeId":'+JSON.stringify(episode.id)+'\n\t');
+    if(calls===2)return reply(fixture);
+    if(calls===3)return reply('{"hook":'+JSON.stringify(hook)+'\n\t');
+    return assessmentReply(fixture,{standaloneClarity:3,explanation:"The source shows an immediately understandable warning.",unsupportedContext:[],unresolved:true,sexualOrSuggestive:false});
+  });
+  const result=await analyzeEpisode(episode,{},config);
+  expect(result.status).toBe("succeeded");expect(result.candidates).toHaveLength(1);expect(calls).toBe(4);
+});
+
+test("repairs are capped at two for the episode and one per malformed response",async()=>{
+  let calls=0;const {config}=setup(()=>reply(++calls%2?'not JSON':'{"ok":true}'));const run=await HostedModelRun.create(config);
+  expect(await run.request(messages,schema)).toEqual({ok:true});expect(await run.request(messages,schema)).toEqual({ok:true});
+  await expect(run.request(messages,schema)).rejects.toThrow();expect(calls).toBe(5);
 });
 
 test("aborts an unresponsive provider within the overall request deadline", async () => {

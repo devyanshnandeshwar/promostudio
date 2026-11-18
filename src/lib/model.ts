@@ -4,14 +4,17 @@ import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { z } from "zod";
 import type { ProviderFailure } from "./contracts";
+import {GEMINI_MODEL,OpenRouterFreeIdSchema} from "./model-options";
+import {parseProviderJson} from "./provider-json";
+export {GEMINI_MODEL} from "./model-options";
 
 export const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 // Gemini's OpenAI-compatible endpoint keeps the same request and response envelope.
 export const GEMINI_CHAT_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
-export const GEMINI_MODEL = "gemini-3.6-flash";
 export const PROMPT_VERSION = "promo-v7";
 export const SCHEMA_VERSION = "promo-v3";
 export const MAX_OUTPUT_TOKENS = 4_096;
+const MAX_STRUCTURED_REPAIRS=2;
 const CONTEXT_TOKENS = 131_072;
 
 export const ModelConfigSchema = z.strictObject({
@@ -20,15 +23,16 @@ export const ModelConfigSchema = z.strictObject({
     return !url.username && !url.password && !url.search && !url.hash &&
       (url.protocol === "https:" || (url.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname)));
   }, "Use HTTPS without URL credentials; HTTP is allowed only for loopback protocol tests."),
-  // gpt-oss stays readable for saved Groq runs; new analyses use Gemini.
-  model: z.enum(["openai/gpt-oss-120b", GEMINI_MODEL]),
+  model: z.union([z.enum(["openai/gpt-oss-120b", GEMINI_MODEL]),OpenRouterFreeIdSchema]),
   apiKeyEnv: z.string().regex(/^[A-Z_][A-Z0-9_]*$/),
   timeoutMs: z.number().int().min(50).max(600_000),
   retryLimit: z.number().int().min(0).max(2),
   outputDirectory: z.string().min(1),
   spendingLimitUsd: z.number().nonnegative().finite(),
   freePlanConfirmed: z.boolean().optional(),
-}).refine((config) => config.freePlanConfirmed ? config.spendingLimitUsd === 0 : config.spendingLimitUsd > 0, "Use zero allowance with explicit Free Plan confirmation, or a positive paid allowance.");
+  disableReasoning: z.boolean().optional(),
+}).refine((config) => config.freePlanConfirmed ? config.spendingLimitUsd === 0 : config.spendingLimitUsd > 0, "Use zero allowance with explicit Free Plan confirmation, or a positive paid allowance.")
+  .refine(config=>!config.model.endsWith(":free")||(config.freePlanConfirmed&&config.spendingLimitUsd===0),"OpenRouter free variants require zero paid allowance.");
 export type ModelConfig = z.infer<typeof ModelConfigSchema>;
 export type Message = { role: "system" | "user"; content: string };
 
@@ -38,7 +42,7 @@ const envelopeSchema = z.object({
   usage: z.object({prompt_tokens: z.number().int().nonnegative(), completion_tokens: z.number().int().nonnegative()}).optional(),
 });
 
-export const providerFor = (model: string) => model.startsWith("gemini") ? "google" as const : "groq" as const;
+export const providerFor = (model: string) => model.endsWith(":free") ? "openrouter" as const : model.startsWith("gemini") ? "google" as const : "groq" as const;
 
 // Gemini refuses schemas whose bounds make too many decoding states; zod still validates every bound on the reply.
 const looseKeys = new Set(["minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "minLength", "maxLength", "minItems", "maxItems", "pattern", "format"]);
@@ -107,9 +111,10 @@ export class HostedModelRun {
   async request<T extends z.ZodType>(messages: Message[], schema: T, normalize?: (value: unknown) => unknown): Promise<z.infer<T>> {
     let content = "";
     const decode = async (text: string): Promise<z.infer<T>> => {
-      const raw: unknown = JSON.parse(text);
+      const closure=parseProviderJson(text);const raw: unknown = closure.value;
       const value = normalize ? normalize(raw) : raw;
       const parsed = schema.parse(value);
+      if(closure.appended)await this.save(`closed-json-${this.attempts}.json`,{text:closure.text,appended:closure.appended});
       if (value !== raw) await this.save(`normalized-${this.attempts}.json`, value);
       if (Date.now() >= this.deadline) throw this.fail("TIMEOUT", "Response decoding or persistence exhausted the overall episode deadline.");
       return parsed;
@@ -123,7 +128,7 @@ export class HostedModelRun {
       }
       else if (!(cause instanceof z.ZodError) && !(cause instanceof SyntaxError)) throw cause;
       const error = this.fail("INVALID_STRUCTURED_OUTPUT", "Provider output was not valid JSON matching the requested schema.");
-      if (this.repairs >= 1) throw error;
+      if (this.repairs >= MAX_STRUCTURED_REPAIRS) throw error;
       this.repairs++;
       const revision = await this.completion([
         ...messages,
@@ -132,7 +137,7 @@ export class HostedModelRun {
       try { return await decode(revision); }
       catch (error) {
         if (!(error instanceof z.ZodError) && !(error instanceof SyntaxError)) throw error;
-        throw this.fail("INVALID_STRUCTURED_OUTPUT", "The single allowed structured-output repair also failed validation.");
+        throw this.fail("INVALID_STRUCTURED_OUTPUT", "The structured-output repair also failed validation.");
       }
     }
   }
@@ -140,15 +145,18 @@ export class HostedModelRun {
   private async completion(schemaMessages: Message[], schema: z.ZodType): Promise<string> {
     const key = process.env[this.config.apiKeyEnv];
     if (!key?.trim()) throw this.fail("MISSING_CREDENTIAL", `Set ${this.config.apiKeyEnv} on the server before analysis.`);
+    const openRouter=providerFor(this.config.model)==="openrouter";
     const body = {
-      model: this.config.model, messages: schemaMessages, max_completion_tokens: MAX_OUTPUT_TOKENS, reasoning_effort: "low",
+      model: this.config.model, messages: schemaMessages,
+      ...(openRouter?{max_tokens:MAX_OUTPUT_TOKENS,provider:{require_parameters:true,allow_fallbacks:false,max_price:{prompt:0,completion:0}}}:{max_completion_tokens: MAX_OUTPUT_TOKENS,reasoning_effort:"low"}),
+      ...(openRouter&&this.config.disableReasoning?{reasoning:{enabled:false}}:{}),
       response_format: { type: "json_schema", json_schema: {name: "promo_analysis", strict: true, schema: providerFor(this.config.model) === "google" ? looseSchema(z.toJSONSchema(schema, {target: "draft-7"})) : z.toJSONSchema(schema, {target: "draft-7"})} },
     };
     const encoded = JSON.stringify(body);
     // UTF-8 bytes plus framing overestimate text tokens; no tokenizer dependency or silent truncation.
     const inputTokenUpperBound = Buffer.byteLength(encoded, "utf8") + 2_048;
     if (inputTokenUpperBound + MAX_OUTPUT_TOKENS > CONTEXT_TOKENS) throw this.fail("CONTEXT_LIMIT", "The conservative input/output context preflight exceeds 131,072 tokens. Supply a shorter episode.");
-    const reservedCost = (inputTokenUpperBound * 0.15 + MAX_OUTPUT_TOKENS * 0.60) / 1_000_000;
+    const reservedCost = openRouter?0:(inputTokenUpperBound * 0.15 + MAX_OUTPUT_TOKENS * 0.60) / 1_000_000;
 
     while (true) {
       if (this.config.freePlanConfirmed && this.nextRequestAt > Date.now()) await this.backoff(this.nextRequestAt - Date.now());
@@ -218,12 +226,13 @@ export class HostedModelRun {
       if (decoded.usage) {
         this.usage.promptTokens += decoded.usage.prompt_tokens;
         this.usage.completionTokens += decoded.usage.completion_tokens;
-        this.usage.estimatedCostUsd += (decoded.usage.prompt_tokens * 0.15 + decoded.usage.completion_tokens * 0.60) / 1_000_000 - reservedCost;
+        this.usage.estimatedCostUsd += (openRouter?0:(decoded.usage.prompt_tokens * 0.15 + decoded.usage.completion_tokens * 0.60) / 1_000_000) - reservedCost;
       } else this.usage.requestsWithoutUsage++;
-      if (decoded.model && decoded.model.replace(/^models\//, "") !== this.config.model) throw this.fail("MODEL_MISMATCH", "The provider returned a different model than requested.");
+      const returned=decoded.model?.replace(/^models\//, "");
+      if (returned && returned !== this.config.model && !(openRouter&&returned===this.config.model.replace(/:free$/,""))) throw this.fail("MODEL_MISMATCH", "The provider returned a different model than requested.");
       const choice = decoded.choices[0];
+      if (choice && choice.finish_reason !== "stop") throw this.fail("INCOMPLETE_OUTPUT", "The provider did not finish its structured response normally.");
       if (!choice || choice.message.content === null) throw this.fail("MODEL_REFUSAL", "The provider returned no analysis content.");
-      if (choice.finish_reason !== "stop") throw this.fail("INCOMPLETE_OUTPUT", "The provider did not finish its structured response normally.");
       if (Date.now() >= this.deadline) throw this.fail("TIMEOUT", "Response persistence exhausted the overall episode deadline; the run is incomplete.");
       return choice.message.content;
     }
