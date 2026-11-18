@@ -1,7 +1,11 @@
 import recorded from "../../public/demo/results.json";
+import landing from "../../public/demo/landing-results.json";
 import {ResultsSchema} from "./results-contract";
 
 export const publicDemoResults=()=>ResultsSchema.parse(recorded);
+// The landing editor shows one recorded run of the invented Night Platform example.
+export const landingDemoResults=()=>ResultsSchema.parse(landing);
+export const LANDING_SHOW_TITLE="Night Platform";
 
 export function isPublicDemoRequest(request:Request,origin:string):boolean{
   try{

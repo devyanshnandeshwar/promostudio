@@ -1,0 +1,316 @@
+{
+  "asOf": "2026-11-18",
+  "promptVersion": "promo-v7",
+  "schemaVersion": "promo-v3",
+  "episodes": 50,
+  "events": 3727,
+  "generationCalls": 104,
+  "formula": "104 + uniqueSourceValidProposals + hostedJsonRepairs + transportRetries",
+  "maxProposalsPerWindow": 8,
+  "maxHostedJsonRepairsPerEpisode": 2,
+  "maxTransportRetriesPerEpisode": 2,
+  "theoreticalSingleAttemptMaximum": 1136,
+  "excludes": "Optional comparison calls, catalog requests, and manual episode reruns",
+  "rows": [
+    {
+      "episode": 1,
+      "durationMs": 138000,
+      "events": 95,
+      "generationCalls": 2
+    },
+    {
+      "episode": 2,
+      "durationMs": 110000,
+      "events": 74,
+      "generationCalls": 2
+    },
+    {
+      "episode": 3,
+      "durationMs": 145750,
+      "events": 118,
+      "generationCalls": 3
+    },
+    {
+      "episode": 4,
+      "durationMs": 151400,
+      "events": 110,
+      "generationCalls": 3
+    },
+    {
+      "episode": 5,
+      "durationMs": 110500,
+      "events": 62,
+      "generationCalls": 2
+    },
+    {
+      "episode": 6,
+      "durationMs": 115000,
+      "events": 97,
+      "generationCalls": 2
+    },
+    {
+      "episode": 7,
+      "durationMs": 116000,
+      "events": 58,
+      "generationCalls": 2
+    },
+    {
+      "episode": 8,
+      "durationMs": 78000,
+      "events": 63,
+      "generationCalls": 1
+    },
+    {
+      "episode": 9,
+      "durationMs": 115500,
+      "events": 89,
+      "generationCalls": 2
+    },
+    {
+      "episode": 10,
+      "durationMs": 94000,
+      "events": 60,
+      "generationCalls": 1
+    },
+    {
+      "episode": 11,
+      "durationMs": 112750,
+      "events": 85,
+      "generationCalls": 2
+    },
+    {
+      "episode": 12,
+      "durationMs": 87210,
+      "events": 55,
+      "generationCalls": 1
+    },
+    {
+      "episode": 13,
+      "durationMs": 118880,
+      "events": 75,
+      "generationCalls": 2
+    },
+    {
+      "episode": 14,
+      "durationMs": 87630,
+      "events": 51,
+      "generationCalls": 1
+    },
+    {
+      "episode": 15,
+      "durationMs": 86000,
+      "events": 55,
+      "generationCalls": 1
+    },
+    {
+      "episode": 16,
+      "durationMs": 83190,
+      "events": 64,
+      "generationCalls": 1
+    },
+    {
+      "episode": 17,
+      "durationMs": 118880,
+      "events": 75,
+      "generationCalls": 2
+    },
+    {
+      "episode": 18,
+      "durationMs": 192000,
+      "events": 81,
+      "generationCalls": 4
+    },
+    {
+      "episode": 19,
+      "durationMs": 119630,
+      "events": 63,
+      "generationCalls": 2
+    },
+    {
+      "episode": 20,
+      "durationMs": 114750,
+      "events": 68,
+      "generationCalls": 2
+    },
+    {
+      "episode": 21,
+      "durationMs": 114000,
+      "events": 76,
+      "generationCalls": 2
+    },
+    {
+      "episode": 22,
+      "durationMs": 131000,
+      "events": 81,
+      "generationCalls": 2
+    },
+    {
+      "episode": 23,
+      "durationMs": 131500,
+      "events": 67,
+      "generationCalls": 2
+    },
+    {
+      "episode": 24,
+      "durationMs": 92000,
+      "events": 69,
+      "generationCalls": 1
+    },
+    {
+      "episode": 25,
+      "durationMs": 168000,
+      "events": 95,
+      "generationCalls": 3
+    },
+    {
+      "episode": 26,
+      "durationMs": 120880,
+      "events": 51,
+      "generationCalls": 2
+    },
+    {
+      "episode": 27,
+      "durationMs": 150500,
+      "events": 95,
+      "generationCalls": 3
+    },
+    {
+      "episode": 28,
+      "durationMs": 138500,
+      "events": 96,
+      "generationCalls": 2
+    },
+    {
+      "episode": 29,
+      "durationMs": 116690,
+      "events": 74,
+      "generationCalls": 2
+    },
+    {
+      "episode": 30,
+      "durationMs": 151210,
+      "events": 71,
+      "generationCalls": 3
+    },
+    {
+      "episode": 31,
+      "durationMs": 160000,
+      "events": 87,
+      "generationCalls": 3
+    },
+    {
+      "episode": 32,
+      "durationMs": 154380,
+      "events": 117,
+      "generationCalls": 3
+    },
+    {
+      "episode": 33,
+      "durationMs": 174040,
+      "events": 99,
+      "generationCalls": 3
+    },
+    {
+      "episode": 34,
+      "durationMs": 190000,
+      "events": 116,
+      "generationCalls": 4
+    },
+    {
+      "episode": 35,
+      "durationMs": 157500,
+      "events": 72,
+      "generationCalls": 3
+    },
+    {
+      "episode": 36,
+      "durationMs": 200750,
+      "events": 121,
+      "generationCalls": 4
+    },
+    {
+      "episode": 37,
+      "durationMs": 156470,
+      "events": 79,
+      "generationCalls": 3
+    },
+    {
+      "episode": 38,
+      "durationMs": 87910,
+      "events": 57,
+      "generationCalls": 1
+    },
+    {
+      "episode": 39,
+      "durationMs": 98410,
+      "events": 59,
+      "generationCalls": 1
+    },
+    {
+      "episode": 40,
+      "durationMs": 110080,
+      "events": 51,
+      "generationCalls": 2
+    },
+    {
+      "episode": 41,
+      "durationMs": 96090,
+      "events": 53,
+      "generationCalls": 1
+    },
+    {
+      "episode": 42,
+      "durationMs": 77800,
+      "events": 37,
+      "generationCalls": 1
+    },
+    {
+      "episode": 43,
+      "durationMs": 114960,
+      "events": 87,
+      "generationCalls": 2
+    },
+    {
+      "episode": 44,
+      "durationMs": 70500,
+      "events": 54,
+      "generationCalls": 1
+    },
+    {
+      "episode": 45,
+      "durationMs": 121750,
+      "events": 74,
+      "generationCalls": 2
+    },
+    {
+      "episode": 46,
+      "durationMs": 143880,
+      "events": 75,
+      "generationCalls": 3
+    },
+    {
+      "episode": 47,
+      "durationMs": 134000,
+      "events": 70,
+      "generationCalls": 2
+    },
+    {
+      "episode": 48,
+      "durationMs": 80000,
+      "events": 43,
+      "generationCalls": 1
+    },
+    {
+      "episode": 49,
+      "durationMs": 144750,
+      "events": 63,
+      "generationCalls": 3
+    },
+    {
+      "episode": 50,
+      "durationMs": 80000,
+      "events": 40,
+      "generationCalls": 1
+    }
+  ]
+}

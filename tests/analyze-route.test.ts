@@ -31,9 +31,16 @@ test("streams a source-backed upload result and export without touching the prep
 
 test("upload progress names the active script window and clip check",async()=>{
   const fixture=await setup();const response=await handleEpisodeUpload(request(fixture.text),fixture.settings);
-  const messages:string[]=[];await readUploadResponse(response,message=>{if(message)messages.push(message);});
+  const messages:string[]=[];const percents:number[]=[];await readUploadResponse(response,(message,percent)=>{if(message)messages.push(message);if(percent!==undefined)percents.push(percent);});
   expect(messages.some(message=>message.startsWith("Analysing script window 1 of "))).toBe(true);
   expect(messages.some(message=>message.startsWith("Checking promo clip 1 of "))).toBe(true);
+  expect(percents[0]).toBe(0);expect(percents.every((value,index)=>Number.isInteger(value)&&value>=0&&value<=100&&(index===0||value>=percents[index-1]!))).toBe(true);
+});
+
+test("a progress line without percent still parses",async()=>{
+  const fixture=await setup();const raw=await(await handleEpisodeUpload(request(fixture.text),fixture.settings)).text();
+  const stripped=raw.trim().split("\n").map(line=>{const event=JSON.parse(line);delete event.percent;return JSON.stringify(event);}).join("\n")+"\n";
+  expect((await readUploadResponse(new Response(stripped),()=>{})).status).toBe("succeeded");
 });
 
 test("the browser receives a final result without waiting for the stream to close",async()=>{

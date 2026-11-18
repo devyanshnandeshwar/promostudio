@@ -1,4 +1,4 @@
-import { PromoCandidateSchema, type CandidateReview, type PromoCandidate } from "./contracts";
+import { MIN_STANDALONE_CLARITY, PromoCandidateSchema, type CandidateReview, type PromoCandidate } from "./contracts";
 
 export function rankCandidates(candidates: PromoCandidate[], reviews: CandidateReview[], limit: number): PromoCandidate[] {
   if (!Number.isSafeInteger(limit) || limit < 0) throw new Error("Ranking limit must be a nonnegative integer.");
@@ -13,7 +13,7 @@ export function rankCandidates(candidates: PromoCandidate[], reviews: CandidateR
     const review = candidate.standaloneReview;
     return decision !== "rejected" && (!(candidate.contentFlags.sexualOrSuggestive || candidate.eligibility === "needs_review") || decision === "approved") &&
       candidate.durationMs === candidate.segment.endMs - candidate.segment.startMs && candidate.scoreTotal === Object.values(candidate.scores).reduce((sum, score) => sum + score, 0) &&
-      candidate.scores.standaloneClarity >= 2 && !candidate.reveal.requiresOutsideContext && candidate.cliffhanger.unresolved && review !== undefined && review.standaloneClarity >= 2 && review.unresolved;
+      candidate.scores.standaloneClarity >= MIN_STANDALONE_CLARITY && !candidate.reveal.requiresOutsideContext && candidate.cliffhanger.unresolved && review !== undefined && review.standaloneClarity >= MIN_STANDALONE_CLARITY && review.unresolved;
   }).sort((a, b) => b.scoreTotal - a.scoreTotal || a.episodeId.localeCompare(b.episodeId) || a.segment.startMs - b.segment.startMs || a.segment.endMs - b.segment.endMs || a.id.localeCompare(b.id));
   const ranked: PromoCandidate[] = [];
   for (const candidate of eligible) {

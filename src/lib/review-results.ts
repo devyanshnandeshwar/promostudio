@@ -18,3 +18,7 @@ export function applyReviews(results:Results,reviews:CandidateReview[]):Results{
   const ranks=new Map(rankCandidates(base,[...decisions.values()],10).map((candidate,index)=>[candidate.id,index+1]));
   return {...results,candidates:results.candidates.map(candidate=>({...candidate,review:decisions.get(candidate.id)??null,shortlistRank:ranks.get(candidate.id)??null}))};
 }
+export function bestClipFor(candidates:CandidateView[],episodeId:string):CandidateView|null{
+  const own=candidates.filter(candidate=>candidate.episodeId===episodeId);
+  return own.sort((a,b)=>(a.shortlistRank??Infinity)-(b.shortlistRank??Infinity)||b.scoreTotal-a.scoreTotal||a.segment.startMs-b.segment.startMs)[0]??null;
+}

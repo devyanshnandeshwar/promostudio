@@ -346,14 +346,14 @@ test("accepted clip-only review updates clarity and retains human-review flags w
   const {config}=setup(async request=>{
     if(++calls===1) return reply(fixture);
     reviewBody=await request.text();
-    return assessmentReply(fixture,{standaloneClarity:2,explanation:"The central mystery is understandable.",unsupportedContext:["Who caused the disturbance remains unknown."],unresolved:true,sexualOrSuggestive:true});
+    return assessmentReply(fixture,{standaloneClarity:3,explanation:"The central mystery is understandable.",unsupportedContext:["Who caused the disturbance remains unknown."],unresolved:true,sexualOrSuggestive:true});
   });
   const result=await analyzeEpisode(episode,{storyContext:"SECRET_SYNOPSIS_ONLY"},config);
   expect(result.status).toBe("succeeded");
   expect(result.candidates).toHaveLength(1);
   expect(result.candidates[0]?.segment.endMs).toBe(30_000);
-  expect(result.candidates[0]?.scores.standaloneClarity).toBe(2);
-  expect(result.candidates[0]?.scoreTotal).toBe(13);
+  expect(result.candidates[0]?.scores.standaloneClarity).toBe(3);
+  expect(result.candidates[0]?.scoreTotal).toBe(14);
   expect(result.candidates[0]?.eligibility).toBe("needs_review");
   expect(reviewBody).not.toContain("SECRET_AFTER_CLIP");
   expect(reviewBody).not.toContain("SECRET_SYNOPSIS_ONLY");
@@ -384,4 +384,10 @@ test.each([200,400])("does not return success if HTTP %i response persistence ex
   };
   await expect(run.request(messages,schema)).rejects.toThrow();
   expect(run.failures.at(-1)?.code).toBe("TIMEOUT");
+});
+
+test('provider errors cannot echo the configured secret into stored artifacts',async()=>{
+ const {config}=setup(()=>new Response('Rejected key synthetic-test-key',{status:401}));const run=await HostedModelRun.create(config);
+ await expect(run.request([{role:'user',content:'Synthetic input'}],z.object({ok:z.boolean()}))).rejects.toThrow();
+ expect(readFileSync(join(run.artifactDirectory,'response-1.txt'),'utf8')).not.toContain('synthetic-test-key');
 });

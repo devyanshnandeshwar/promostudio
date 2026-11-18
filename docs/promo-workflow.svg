@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE svg
+  PUBLIC '-//W3C//DTD SVG 1.0//EN'
+  'http://www.w3.org/TR/2001/REC-SVG-20010904/DTD/svg10.dtd'>
+<svg width="515.2755905511812" height="60" preserveAspectRatio="xMinYMin meet" viewBox="0 0 515 60" xmlns="http://www.w3.org/2000/svg" version="1.0" fill-rule="evenodd" xmlns:xlink="http://www.w3.org/1999/xlink">
+	<title>...</title>
+	<desc>...</desc>
+	<clipPath id="clip">
+		<rect x="0" y="0" width="515.2755905511812" height="60"/>
+	</clipPath>
+	<g id="group" transform="scale(1,-1) translate(0,-60)" style="clip-path: url(#clip)">
+		<g transform="">
+			<rect x="0.0" y="8" width="79.21259842519686" height="42" rx="4" ry="4" style="stroke: rgb(85%,82%,77%); stroke-linecap: butt; stroke-width: 1; fill: rgb(96%,95%,92%); fill-rule: evenodd;"/>
+			<text x="26.90903358759843" y="33" style="font-family: DVB; font-size: 8px;fill: rgb(60%,28%,18%); stroke:none;" transform="translate(0,66) scale(1,-1)">Parse</text>
+			<text x="22.90971718134843" y="20" style="font-family: DV; font-size: 6.6px;fill: rgb(15%,15%,12%); stroke:none;" transform="translate(0,40) scale(1,-1)">local code</text>
+			<path d="M 80.212598,29 L 86.212598,29 Z" style="stroke: rgb(60%,28%,18%); stroke-linecap: butt; stroke-width: 1;"/>
+			<polygon points="86.2126 29, 83.2126 31, 83.2126 27" style="stroke: rgb(60%,28%,18%); stroke-linecap: butt; stroke-width: 1; fill: rgb(60%,28%,18%); fill-rule: evenodd;"/>
+			<rect x="87.21259842519686" y="8" width="79.21259842519686" height="42" rx="4" ry="4" style="stroke: rgb(85%,82%,77%); stroke-linecap: butt; stroke-width: 1; fill: rgb(96%,95%,92%); fill-rule: evenodd;"/>
+			<text x="108.46147576279529" y="33" style="font-family: DVB; font-size: 8px;fill: rgb(60%,28%,18%); stroke:none;" transform="translate(0,66) scale(1,-1)">Propose</text>
+			<text x="108.29990349717029" y="20" style="font-family: DV; font-size: 6.6px;fill: rgb(15%,15%,12%); stroke:none;" transform="translate(0,40) scale(1,-1)">AI windows</text>
+			<path d="M 167.425197,29 L 173.425197,29 Z" style="stroke: rgb(60%,28%,18%); stroke-linecap: butt; stroke-width: 1;"/>
+			<polygon points="173.4252 29, 170.4252 31, 170.4252 27" style="stroke: rgb(60%,28%,18%); stroke-linecap: butt; stroke-width: 1; fill: rgb(60%,28%,18%); fill-rule: evenodd;"/>
+			<rect x="174.42519685039372" y="8" width="79.21259842519686" height="42" rx="4" ry="4" style="stroke: rgb(85%,82%,77%); stroke-linecap: butt; stroke-width: 1; fill: rgb(96%,95%,92%); fill-rule: evenodd;"/>
+			<text x="195.30688668799215" y="33" style="font-family: DVB; font-size: 8px;fill: rgb(60%,28%,18%); stroke:none;" transform="translate(0,66) scale(1,-1)">Validate</text>
+			<text x="190.57055856299215" y="20" style="font-family: DV; font-size: 6.6px;fill: rgb(15%,15%,12%); stroke:none;" transform="translate(0,40) scale(1,-1)">source checks</text>
+			<path d="M 254.637795,29 L 260.637795,29 Z" style="stroke: rgb(60%,28%,18%); stroke-linecap: butt; stroke-width: 1;"/>
+			<polygon points="260.6378 29, 257.6378 31, 257.6378 27" style="stroke: rgb(60%,28%,18%); stroke-linecap: butt; stroke-width: 1; fill: rgb(60%,28%,18%); fill-rule: evenodd;"/>
+			<rect x="261.6377952755906" y="8" width="79.21259842519686" height="42" rx="4" ry="4" style="stroke: rgb(85%,82%,77%); stroke-linecap: butt; stroke-width: 1; fill: rgb(96%,95%,92%); fill-rule: evenodd;"/>
+			<text x="280.51557886318903" y="33" style="font-family: DVB; font-size: 8px;fill: rgb(60%,28%,18%); stroke:none;" transform="translate(0,66) scale(1,-1)">Reassess</text>
+			<text x="283.050588628814" y="20" style="font-family: DV; font-size: 6.6px;fill: rgb(15%,15%,12%); stroke:none;" transform="translate(0,40) scale(1,-1)">clip-only AI</text>
+			<path d="M 341.850394,29 L 347.850394,29 Z" style="stroke: rgb(60%,28%,18%); stroke-linecap: butt; stroke-width: 1;"/>
+			<polygon points="347.8504 29, 344.8504 31, 344.8504 27" style="stroke: rgb(60%,28%,18%); stroke-linecap: butt; stroke-width: 1; fill: rgb(60%,28%,18%); fill-rule: evenodd;"/>
+			<rect x="348.85039370078744" y="8" width="79.21259842519686" height="42" rx="4" ry="4" style="stroke: rgb(85%,82%,77%); stroke-linecap: butt; stroke-width: 1; fill: rgb(96%,95%,92%); fill-rule: evenodd;"/>
+			<text x="377.16958353838584" y="33" style="font-family: DVB; font-size: 8px;fill: rgb(60%,28%,18%); stroke:none;" transform="translate(0,66) scale(1,-1)">Rank</text>
+			<text x="374.1384311946358" y="20" style="font-family: DV; font-size: 6.6px;fill: rgb(15%,15%,12%); stroke:none;" transform="translate(0,40) scale(1,-1)">code /20</text>
+			<path d="M 429.062992,29 L 435.062992,29 Z" style="stroke: rgb(60%,28%,18%); stroke-linecap: butt; stroke-width: 1;"/>
+			<polygon points="435.063 29, 432.063 31, 432.063 27" style="stroke: rgb(60%,28%,18%); stroke-linecap: butt; stroke-width: 1; fill: rgb(60%,28%,18%); fill-rule: evenodd;"/>
+			<rect x="436.0629921259843" y="8" width="79.21259842519686" height="42" rx="4" ry="4" style="stroke: rgb(85%,82%,77%); stroke-linecap: butt; stroke-width: 1; fill: rgb(96%,95%,92%); fill-rule: evenodd;"/>
+			<text x="459.48960383858275" y="33" style="font-family: DVB; font-size: 8px;fill: rgb(60%,28%,18%); stroke:none;" transform="translate(0,66) scale(1,-1)">Review</text>
+			<text x="448.54741633858276" y="20" style="font-family: DV; font-size: 6.6px;fill: rgb(15%,15%,12%); stroke:none;" transform="translate(0,40) scale(1,-1)">human + export</text>
+		</g>
+	</g>
+</svg>

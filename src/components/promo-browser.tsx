@@ -10,24 +10,24 @@ type LoadState={kind:"loading"}|{kind:"ready";data:Results}|{kind:"empty"}|{kind
 
 export function PromoBrowser({publicDemo=false,savedRun=false}:{publicDemo?:boolean;savedRun?:boolean}){
   const [state,setState]=useState<LoadState>({kind:"loading"});const [revision,setRevision]=useState(0);const [savedRequested,setSavedRequested]=useState(publicDemo||savedRun);
-  const [view,setView]=useState("shortlist");const [episode,setEpisode]=useState("");const [emotion,setEmotion]=useState("");const [selectedId,setSelectedId]=useState<string|null>(null);
+  const [view,setView]=useState("shortlist");const [episode,setEpisode]=useState("");const [emotion,setEmotion]=useState("");const [selectedId,setSelectedId]=useState<string|null>(null);const [highlightEpisode,setHighlightEpisode]=useState("");
   const [source,setSource]=useState<"prepared"|"upload">(publicDemo||savedRun?"prepared":"upload");const [uploaded,setUploaded]=useState<Results|null>(null);const [uploadBusy,setUploadBusy]=useState(false);
   const resetSelection=()=>{setView("shortlist");setEpisode("");setEmotion("");setSelectedId(null);};
   // The saved run loads only on request: the local studio starts from the user's own scripts.
   useEffect(()=>{if(!savedRequested)return;const controller=new AbortController();setState({kind:"loading"});
-    void fetch("/api/results",{cache:"no-store",signal:controller.signal}).then(async response=>{if(response.status===404){setState({kind:"empty"});return;}if(!response.ok)throw new Error(response.status===403?"Results are available on this computer only.":"The saved results could not be loaded or verified. Try again after the run has been checked.");const data=ResultsSchema.parse(await response.json());setState({kind:"ready",data});}).catch(error=>{if(!controller.signal.aborted)setState({kind:"error",message:error instanceof Error?error.message:"Results could not be loaded."});});
+    void fetch("/api/results",{cache:"no-store",signal:controller.signal}).then(async response=>{if(response.status===404){setState({kind:"empty"});return;}if(!response.ok)throw new Error(response.status===403?"Open the studio from its configured address.":"The saved results could not be loaded or verified. Try again after the run has been checked.");const data=ResultsSchema.parse(await response.json());setState({kind:"ready",data});}).catch(error=>{if(!controller.signal.aborted)setState({kind:"error",message:error instanceof Error?error.message:"Results could not be loaded."});});
     return()=>controller.abort();
   },[revision,savedRequested]);
-  const focusEpisode=useCallback((id:string)=>{setEpisode(id);setSelectedId(null);setEmotion("");setView(id?"all":"shortlist");},[]);
+  const focusEpisode=useCallback((id:string,mark=true)=>{setHighlightEpisode(mark?id:"");if(!id)return;setEpisode("");setEmotion("");setView("all");setSelectedId(null);},[]);
   const showSource=(next:"prepared"|"upload")=>{setSource(next);resetSelection();if(next==="prepared")setSavedRequested(true);if(!publicDemo)history.replaceState(null,"",next==="prepared"?"?run=saved":location.pathname);};
   const data=source==="upload"?uploaded:state.kind==="ready"?state.data:null;
-  const workspace=data&&<ScoreboardWorkspace data={data} source={source==="prepared"?"saved":"upload"} publicDemo={publicDemo} view={view} episode={episode} emotion={emotion} selectedId={selectedId} setView={setView} setEpisode={setEpisode} setEmotion={setEmotion} setSelectedId={setSelectedId} onRefresh={()=>setRevision(value=>value+1)} onSavedResults={results=>setState({kind:"ready",data:results})}/>;
-  return <>
+  const workspace=data&&<ScoreboardWorkspace data={data} source={source==="prepared"?"saved":"upload"} publicDemo={publicDemo} view={view} episode={episode} emotion={emotion} selectedId={selectedId} highlightEpisode={source==="upload"?highlightEpisode:""} setHighlightEpisode={setHighlightEpisode} setView={setView} setEpisode={setEpisode} setEmotion={setEmotion} setSelectedId={setSelectedId} onRefresh={()=>setRevision(value=>value+1)} onSavedResults={results=>setState({kind:"ready",data:results})}/>;
+  return <div className="studio-dashboard">
     <a className="skip-link" href="#main">Skip to results</a>
-    <header className="topbar"><a href="/" className="brand" aria-label="Promo Studio home"><span className="brand-mark" aria-hidden="true">p.</span><span>promo<span className="brand-product"> studio</span></span></a></header>
+    <header className="topbar"><a href="/" className="brand" aria-label="Promo Studio home"><span className="brand-mark" aria-hidden="true">p.</span><span>promo<span className="brand-product"> studio</span></span></a><span className="dashboard-context">Script review workspace</span></header>
     <main id="main" className="studio" tabIndex={-1}>
       {publicDemo&&<section className="run-notice" aria-label="Public demo notice"><div><strong>An invented story. A real model run.</strong><p>Night Platform is a public example with one recorded analysis. Confidential show data stays local. Scores are model judgments; no human approval or video verification is implied.</p><a className="text-link" href="/demo/analysis-outputs.json" download>Download recorded analysis outputs</a></div></section>}
-      <section className="workspace-intro"><div><h1>The promo <em>shortlist.</em></h1><p>{data?.showTitle??(source==="upload"&&!publicDemo?"Upload a show folder or one episode to begin.":"Source-backed moments, ready for a closer look.")}</p></div>{data&&<div className="coverage"><strong>{data.coverage.succeeded}<span> / {data.coverage.total}</span></strong><span>episodes analyzed successfully</span></div>}</section>
+      <section className="workspace-intro"><div><h1>Studio dashboard</h1><p>{data?.showTitle??(source==="upload"&&!publicDemo?"Upload a show folder or one episode to begin.":"Source-backed moments, ready for a closer look.")}</p></div>{data&&<div className="coverage"><strong>{data.coverage.succeeded}<span> / {data.coverage.total}</span></strong><span>episodes analyzed successfully</span></div>}</section>
       {publicDemo?<>
         <div className="dataset-switch"><span>{source==="prepared"?"Recorded demo":"Uploaded episode"}</span>{source==="upload"?<button className="quiet-button" disabled={uploadBusy} onClick={()=>showSource("prepared")}>Return to recorded demo</button>:uploaded&&<button className="quiet-button" disabled={uploadBusy} onClick={()=>showSource("upload")}>View last upload</button>}</div>
         <details className="upload-panel"><summary>Analyze a new episode <span>Public example only</span></summary><EpisodeUpload publicDemo onStart={()=>{setSource("upload");setUploaded(null);resetSelection();}} onBusyChange={setUploadBusy} onComplete={outcome=>{setUploaded(outcome.results);setSource("upload");resetSelection();}}/></details>
@@ -39,17 +39,13 @@ export function PromoBrowser({publicDemo=false,savedRun=false}:{publicDemo?:bool
       {source==="prepared"&&state.kind==="empty"&&<section className="state-panel"><h2>No saved results yet.</h2><p>Prepare a saved episode run or upload a new episode to start reviewing.</p><button onClick={()=>setRevision(value=>value+1)}>Check again</button></section>}
       {source==="prepared"&&state.kind==="error"&&<section className="state-panel" role="alert"><h2>Results are unavailable.</h2><p>{state.message}</p><button onClick={()=>setRevision(value=>value+1)}>Try again</button></section>}
       {(publicDemo||source==="prepared")&&workspace}
-    </main><footer className="footer"><span>promo studio</span><span>Script-based editorial judgments. No video or measured ad performance.</span><span>{publicDemo?"Public demo · Invented screenplay":"Private · This computer only"}</span></footer>
-  </>;
+    </main><footer className="footer"><span>promo studio</span><span>Script-based editorial judgments. No video or measured ad performance.</span><span>{publicDemo?"Public demo · Invented screenplay":"Private studio · Download outputs before leaving"}</span></footer>
+  </div>;
 }
 
 function StudioSkeleton(){
-  const lines=(widths:number[])=>widths.map((width,index)=><span key={index} className="skeleton-line" style={{width:`${width}%`}}/>);
-  return <section className="studio-skeleton" aria-label="Workspace preview">
-    <p>Promo cuts and their source evidence appear here as episodes finish analysing.</p>
-    <div className="workspace-grid" aria-hidden="true">
-      <div className="library"><span className="skeleton-heading"/>{lines([90,70,80])}<span className="skeleton-card"/><span className="skeleton-card"/></div>
-      <div className="candidate"><span className="skeleton-heading is-wide"/>{lines([40])}<div className="skeleton-columns"><div>{lines([95,85,60])}</div><div>{lines([90,80,70])}</div></div><span className="skeleton-block"/>{lines([100,92,75])}</div>
-    </div>
+  return <section className="studio-skeleton review-workspace" aria-label="Workspace preview">
+    <section className="scoreboard dashboard-empty"><h2>Clip scoreboard</h2><p>Compare the strongest moments across your episodes.</p><div className="empty-workspace-copy"><h3>Your shortlist starts here</h3><p>Load your scripts, choose a model, then analyse an episode or a batch. Source-checked cuts will appear here as each episode finishes.</p></div></section>
+    <section className="clip-inspector dashboard-empty" aria-label="Clip inspector"><div className="inspector-heading"><h2>Clip inspector</h2><span>Source-backed review</span></div><div className="empty-workspace-copy"><h3>Keep the evidence in view</h3><p>Select a clip to inspect its opening hook, unresolved ending and emotional progression. Review its source before recording a decision.</p></div></section>
   </section>;
 }

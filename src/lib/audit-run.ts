@@ -4,10 +4,13 @@ import {join, resolve} from "node:path";
 import {isDeepStrictEqual} from "node:util";
 import {z} from "zod";
 import {analysisWindows, qualifyCandidate, resolveSuggestions} from "./analyze";
-import {CandidateSuggestionSchema, ClipAssessmentSchema, EpisodeAnalysisSchema, EpisodeSchema, PromoCandidateSchema, type Episode, type PromoCandidate} from "./contracts";
+import {CandidateSuggestionSchema, ClipAssessmentSchema, StoredRubricScoresSchema, EpisodeAnalysisSchema, EpisodeSchema, PromoCandidateSchema, type Episode, type PromoCandidate} from "./contracts";
 import {ModelConfigSchema} from "./model";
 import {parseProviderJson} from "./provider-json";
 import {buildReport, configurationHash, episodeStatus, inputFiles, readAttemptResult, readShowRun, readSource, ShowReportSchema} from "./show-run";
+// Saved runs from before promo-v8 hold 0–4 scores; the audit checks consistency, not the current scale.
+const StoredSuggestionSchema = CandidateSuggestionSchema.extend({scores: StoredRubricScoresSchema});
+const StoredAssessmentSchema = ClipAssessmentSchema.extend({scores: StoredRubricScoresSchema});
 
 const json = async (path: string): Promise<unknown> => JSON.parse(await readFile(path, "utf8"));
 
@@ -22,7 +25,9 @@ export function verifyCandidate(episode: Episode, candidate: PromoCandidate) {
   const resolved = resolveSuggestions(episode, {candidates: [suggestion]});
   assert.equal(resolved.rejectedSuggestions.length, 0, "Candidate fails deterministic source rules");
   const rebuilt = resolved.candidates[0]; assert(rebuilt);
-  assert.deepEqual({...rebuilt, suggestionIndex: candidate.suggestionIndex, standaloneReview: candidate.standaloneReview}, candidate, "Candidate differs from source-derived timing, evidence or score");
+  assert.deepEqual({...rebuilt, suggestionIndex: candidate.suggestionIndex, standaloneReview: candidate.standaloneReview,
+    ...(candidate.generationModel?{generationModel:candidate.generationModel}:{}),...(candidate.assessmentModel?{assessmentModel:candidate.assessmentModel}:{}),
+    ...(candidate.generationRoute?{generationRoute:candidate.generationRoute}:{}),...(candidate.assessmentRoute?{assessmentRoute:candidate.assessmentRoute}:{})}, candidate, "Candidate differs from source-derived timing, evidence or score");
   assert(candidate.standaloneReview, "Missing standalone assessment");
   assert.deepEqual(candidate.standaloneReview, {standaloneClarity: candidate.scores.standaloneClarity, explanation: candidate.standaloneExplanation, unsupportedContext: candidate.unsupportedContext, unresolved: candidate.cliffhanger.unresolved, sexualOrSuggestive: candidate.standaloneReview.sexualOrSuggestive});
 }
@@ -79,7 +84,7 @@ export async function auditRun(directory: string): Promise<{ok: boolean; final: 
             if (content) {
               const closure=parseProviderJson(content);
               if(closure.appended)assert.deepEqual(await json(join(child,`closed-json-${number}.json`)),{text:closure.text,appended:closure.appended},"JSON closure differs from the raw provider response");
-              const value:unknown=closure.value;outputs.push(value);if(CandidateSuggestionSchema.safeParse(value).success)outputs.push({candidates:[value]});decoded.push(...outputs);
+              const value:unknown=closure.value;outputs.push(value);if(StoredSuggestionSchema.safeParse(value).success)outputs.push({candidates:[value]});decoded.push(...outputs);
             }
           } catch { /* Invalid raw responses are preserved and must not supply accepted content. */ }
         }
@@ -90,7 +95,7 @@ export async function auditRun(directory: string): Promise<{ok: boolean; final: 
           assert.deepEqual(files.filter(file => /^window-\d+-suggestions\.json$/.test(file)).sort(), windows.map((_, windowIndex) => `window-${windowIndex}-suggestions.json`).sort(), "Analysis window artifacts are incomplete");
           const suggestions: unknown[] = [];
           for (const [windowIndex, window] of windows.entries()) {
-            const batch = z.object({candidates: z.array(CandidateSuggestionSchema).max(8)}).parse(await json(join(child, `window-${windowIndex}-suggestions.json`)));
+            const batch = z.object({candidates: z.array(StoredSuggestionSchema).max(8)}).parse(await json(join(child, `window-${windowIndex}-suggestions.json`)));
             const expectedInput = {episodeId: episode.id, durationMs: episode.durationMs, window, eventColumns: ["id", "kind", "label", "startMs", "endMs", "text"],
               events: episode.events.map((event, eventIndex) => ({...event, alias: `event-${eventIndex + 1}`})).filter(event => event.startMs < window.endMs && event.endMs > window.startMs).map(event => [event.alias, event.kind, event.label, event.startMs, event.endMs, event.text]), storyContext: null};
             assert(generations.some(record => isDeepStrictEqual(record.input, expectedInput) && record.outputs.some(value => isDeepStrictEqual(value, batch))), "Window has no matching complete-source request and unedited provider response");
@@ -101,7 +106,7 @@ export async function auditRun(directory: string): Promise<{ok: boolean; final: 
         const aliases = new Map(episode.events.map((event, eventIndex) => [`event-${eventIndex + 1}`, event.id]));
         for (const candidate of result.candidates) {
           verifyCandidate(episode, candidate);
-          const saved = z.object({candidateId: z.string(), assessment: ClipAssessmentSchema}).parse(await json(join(child, `clip-assessment-${candidate.suggestionIndex}.json`)));
+          const saved = z.object({candidateId: z.string(), assessment: StoredAssessmentSchema}).parse(await json(join(child, `clip-assessment-${candidate.suggestionIndex}.json`)));
           assert.equal(saved.candidateId, candidate.id);
           assert(decoded.some(value => isDeepStrictEqual(value, saved.assessment)), "Assessment has no matching unedited provider response");
           const assessment = qualifyCandidate({...saved.assessment, episodeId: episode.id, start: {eventId: episode.events[0]!.id, edge: "start"}, end: {eventId: episode.events[0]!.id, edge: "end"}}, aliases);

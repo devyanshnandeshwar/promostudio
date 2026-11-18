@@ -62,13 +62,15 @@ export type Episode = z.infer<typeof EpisodeSchema>;
 const explanation = z.string().trim().min(1).max(2_000);
 const eventIds = z.array(z.string().min(1)).min(1).max(MAX_SCRIPT_EVENTS);
 export const BoundarySchema = z.strictObject({ eventId: z.string().min(1), edge: z.enum(["start", "end"]) });
-export const RubricScoresSchema = z.strictObject({
-  hook: z.number().int().min(0).max(4),
-  cliffhanger: z.number().int().min(0).max(4),
-  standaloneClarity: z.number().int().min(0).max(4),
-  emotionalProgression: z.number().int().min(0).max(4),
-  pacing: z.number().int().min(0).max(4),
-});
+// Five anchored criteria, each scored 1–5 (equal weight, total out of 25).
+export const SCORE_MAX = 5;
+export const TOTAL_MAX = SCORE_MAX * 5;
+// Lowest standalone clarity that can rank: "Central situation is understandable".
+export const MIN_STANDALONE_CLARITY = 3;
+const rubricShape = (score: z.ZodNumber) => z.strictObject({hook: score, cliffhanger: score, standaloneClarity: score, emotionalProgression: score, pacing: score});
+// Model output must use 1–5. Stored candidates also accept 0 so pre-promo-v8 records (0–4) still parse before conversion.
+export const RubricScoresSchema = rubricShape(z.number().int().min(1).max(SCORE_MAX));
+export const StoredRubricScoresSchema = rubricShape(z.number().int().min(0).max(SCORE_MAX));
 
 const beatSuggestion = z.strictObject({
   characterEmotion: explanation, viewerResponse: explanation,
@@ -90,7 +92,7 @@ export const CandidateSuggestionSchema = z.strictObject({
 export const SuggestionBatchSchema = z.strictObject({ candidates: z.array(CandidateSuggestionSchema).max(8) });
 export const ClipAssessmentSchema = CandidateSuggestionSchema.omit({episodeId: true, start: true, end: true});
 export const StandaloneReviewSchema = z.strictObject({
-  standaloneClarity: z.number().int().min(0).max(4),
+  standaloneClarity: z.number().int().min(1).max(SCORE_MAX),
   explanation,
   unsupportedContext: z.array(explanation).max(12),
   unresolved: z.boolean(),
@@ -105,9 +107,14 @@ export const PromoCandidateSchema = CandidateSuggestionSchema.omit({ start: true
   sourceEventIds: eventIds,
   evidence: z.array(ScriptEventSchema).min(1),
   emotionalBeats: z.array(beatSuggestion.extend({startMs: milliseconds, endMs: milliseconds})).min(1),
-  scoreTotal: z.number().int().min(0).max(20),
+  scores: StoredRubricScoresSchema,
+  scoreTotal: z.number().int().min(0).max(TOTAL_MAX),
   eligibility: z.enum(["eligible", "needs_review"]),
-  standaloneReview: StandaloneReviewSchema.optional(),
+  standaloneReview: StandaloneReviewSchema.extend({standaloneClarity: z.number().int().min(0).max(SCORE_MAX)}).optional(),
+  generationModel: z.string().optional(),
+  assessmentModel: z.string().optional(),
+  generationRoute: z.string().optional(),
+  assessmentRoute: z.string().optional(),
 });
 export const RejectedSuggestionSchema = z.object({
   index: z.number().int().nonnegative(),

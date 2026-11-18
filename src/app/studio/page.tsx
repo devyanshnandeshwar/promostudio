@@ -1,3 +1,4 @@
+import "./dashboard.css";
 import {PromoBrowser} from "@/components/promo-browser";
 
 export const dynamic="force-dynamic";

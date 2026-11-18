@@ -24,3 +24,7 @@ Private run artifacts and source scripts exist on this computer. Their coverage 
 ## Public hosting boundary (Phase 7)
 
 The user approved hosting public demo data only. Hosted mode opens to the invented Night Platform episode and its recorded real model run; it never loads the supplied show's run. Live public analysis accepts only the unchanged downloadable example. The local workspace continues to support the private show and arbitrary supported episode files. Hosting verification and private evaluator access remain separate gates.
+
+## Public example update (19 November 2026)
+
+The user approved making episodes 1–5 of the supplied show public: the landing page offers them as a downloadable zip, and the landing demo editor shows one recorded run of episode 1. The studio's hosted public demo and its single-file reanalysis gate still use Night Platform.

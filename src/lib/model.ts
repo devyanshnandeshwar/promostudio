@@ -11,8 +11,8 @@ export {GEMINI_MODEL} from "./model-options";
 export const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 // Gemini's OpenAI-compatible endpoint keeps the same request and response envelope.
 export const GEMINI_CHAT_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
-export const PROMPT_VERSION = "promo-v7";
-export const SCHEMA_VERSION = "promo-v3";
+export const PROMPT_VERSION = "promo-v8";
+export const SCHEMA_VERSION = "promo-v4";
 export const MAX_OUTPUT_TOKENS = 4_096;
 const MAX_STRUCTURED_REPAIRS=2;
 const CONTEXT_TOKENS = 131_072;
@@ -53,7 +53,7 @@ function looseSchema(value: unknown): unknown {
 }
 
 export class ModelError extends Error {
-  constructor(readonly code: string, message: string) { super(message); this.name = "ModelError"; }
+  constructor(readonly code: string, message: string, readonly retryAt: number | null = null) { super(message); this.name = "ModelError"; }
 }
 
 class RejectedModelOutput extends ModelError {
@@ -68,6 +68,8 @@ function tokenResetMs(value: string | null): number | undefined {
   return Number.isFinite(result) ? result : undefined;
 }
 
+export type ModelExecutionControls = {beforeDispatch?: () => Promise<void>; beforeRepair?: () => Promise<void>};
+
 export class HostedModelRun {
   readonly id = randomUUID();
   readonly startedAt = Date.now();
@@ -80,14 +82,14 @@ export class HostedModelRun {
   private repairs = 0;
   private nextRequestAt = 0;
 
-  private constructor(readonly config: ModelConfig) {
+  private constructor(readonly config: ModelConfig, private readonly controls: ModelExecutionControls = {}) {
     this.deadline = this.startedAt + config.timeoutMs;
     this.artifactDirectory = resolve(config.outputDirectory, this.id);
   }
 
-  static async create(input: ModelConfig): Promise<HostedModelRun> {
+  static async create(input: ModelConfig, controls: ModelExecutionControls = {}): Promise<HostedModelRun> {
     const config = ModelConfigSchema.parse(input);
-    const run = new HostedModelRun(config);
+    const run = new HostedModelRun(config, controls);
     await mkdir(resolve(config.outputDirectory), { recursive: true });
     await mkdir(run.artifactDirectory);
     await run.save("manifest.json", {
@@ -129,6 +131,7 @@ export class HostedModelRun {
       else if (!(cause instanceof z.ZodError) && !(cause instanceof SyntaxError)) throw cause;
       const error = this.fail("INVALID_STRUCTURED_OUTPUT", "Provider output was not valid JSON matching the requested schema.");
       if (this.repairs >= MAX_STRUCTURED_REPAIRS) throw error;
+      await this.controls.beforeRepair?.();
       this.repairs++;
       const revision = await this.completion([
         ...messages,
@@ -163,6 +166,7 @@ export class HostedModelRun {
       const remaining = this.deadline - Date.now();
       if (remaining <= 0) throw this.fail("TIMEOUT", "The overall episode-analysis deadline was exceeded.");
       if (!this.config.freePlanConfirmed && this.usage.estimatedCostUsd + reservedCost > this.config.spendingLimitUsd) throw this.fail("BUDGET_LIMIT", "The next request exceeds the configured conservative per-run spending allowance.");
+      await this.controls.beforeDispatch?.();
       this.attempts++;
       const attempt = this.attempts;
       await this.save(`request-${attempt}.json`, body);
@@ -176,7 +180,7 @@ export class HostedModelRun {
           method: "POST", redirect: "error", signal: AbortSignal.timeout(requestRemaining),
           headers: { "content-type": "application/json", authorization: `Bearer ${key}` }, body: encoded,
         });
-        raw = await response.text();
+        raw = (await response.text()).replaceAll(key,"[redacted]");
       } catch {
         this.usage.requestsWithoutUsage++;
         const timeout = Date.now() >= this.deadline;
@@ -209,9 +213,26 @@ export class HostedModelRun {
             throw new RejectedModelOutput(rejected.data.error.failed_generation);
           }
         }
+        const policy = /content_policy|safety|prohibited_content|policy_violation/i.test(raw);
+        if (policy) throw this.fail("MODEL_REFUSAL", "The provider declined this request under its content policy.", false, response.status);
         const retryable = response.status === 429 || response.status === 408 || response.status >= 500;
-        const code = response.status === 401 || response.status === 403 ? "AUTHENTICATION" : response.status === 429 ? "RATE_LIMITED" : "PROVIDER_HTTP_ERROR";
-        const error = this.fail(code, `Hosted provider returned HTTP ${response.status}. See the private response artifact.`, retryable, response.status);
+        let dailyQuota=false;
+        if(response.status===429)try{
+          const quota=z.object({error:z.object({details:z.array(z.object({violations:z.array(z.object({quotaId:z.string().optional(),quotaMetric:z.string().optional()})).optional()})).optional()})}).parse(JSON.parse(raw));
+          dailyQuota=quota.error.details?.some(detail=>detail.violations?.some(item=>/PerDay|per_day/i.test(`${item.quotaId??""} ${item.quotaMetric??""}`)))??false;
+        }catch{/* Only explicit quota metadata establishes daily exhaustion. */}
+        const code = response.status === 401 || response.status === 403 ? "AUTHENTICATION" : response.status === 429 ? dailyQuota?"QUOTA_EXHAUSTED":"RATE_LIMITED" : "PROVIDER_HTTP_ERROR";
+        const recorded = this.fail(code, `Hosted provider returned HTTP ${response.status}. See the private response artifact.`, retryable, response.status);
+        const retryHeader = response.headers.get("retry-after");
+        let retryAt = retryHeader ? (/^\d+(?:\.\d+)?$/.test(retryHeader) ? Date.now() + Number(retryHeader) * 1000 : Date.parse(retryHeader)) : NaN;
+        if (!Number.isFinite(retryAt)) {
+          try {
+            const details = z.object({error:z.object({details:z.array(z.object({retryDelay:z.string().optional()})).optional()})}).parse(JSON.parse(raw));
+            const duration = details.error.details?.map(detail=>tokenResetMs(detail.retryDelay ?? null)).find(value=>value !== undefined);
+            if (duration !== undefined) retryAt = Date.now() + duration;
+          } catch { /* Provider retry metadata is optional. */ }
+        }
+        const error = new ModelError(recorded.code, recorded.message, Number.isFinite(retryAt) ? retryAt : null);
         if (!retryable || this.retries >= this.config.retryLimit) throw error;
         const retryAfter = response.headers.get("retry-after");
         const waitMs = retryAfter ? (/^\d+(?:\.\d+)?$/.test(retryAfter) ? Number(retryAfter) * 1_000 : Date.parse(retryAfter) - Date.now()) : 250 * 2 ** this.retries;

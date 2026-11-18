@@ -1,6 +1,6 @@
 import {expect,test} from "bun:test";
 import {ResultsSchema} from "../src/lib/results-contract";
-import {applyReviews} from "../src/lib/review-results";
+import {applyReviews,bestClipFor} from "../src/lib/review-results";
 import type {CandidateReview} from "../src/lib/contracts";
 
 const demo=async()=>ResultsSchema.parse(await Bun.file("public/demo/results.json").json());
@@ -27,3 +27,15 @@ test("latest human decision uses actual time across timezone offsets",async()=>{
   const late={...decision(candidate.id,"rejected"),timestamp:"2026-11-18T08:00:00Z"};
   expect(applyReviews(data,[early,late]).candidates[0]?.review?.decision).toBe("rejected");
 });
+
+const clipOf=async(patches:Record<string,unknown>[])=>{const data=await demo();const base=data.candidates[0]!;return patches.map((patch,index)=>({...structuredClone(base),id:`c${index}`,episodeId:"A",...patch})) as typeof data.candidates;};
+test("bestClipFor prefers shortlist rank, then score",async()=>{
+  const clips=await clipOf([{shortlistRank:3,scoreTotal:20},{shortlistRank:null,scoreTotal:24}]);
+  expect(bestClipFor(clips,"A")?.id).toBe("c0");
+  clips.forEach(clip=>{clip.shortlistRank=null;});expect(bestClipFor(clips,"A")?.id).toBe("c1");
+});
+test("bestClipFor falls back to unverified clips",async()=>{
+  const clips=await clipOf([{shortlistRank:null,checkFailures:["X"]}]);
+  expect(bestClipFor(clips,"A")?.id).toBe("c0");
+});
+test("bestClipFor returns null for an episode without clips",async()=>{expect(bestClipFor(await clipOf([{}]),"missing")).toBeNull();});
