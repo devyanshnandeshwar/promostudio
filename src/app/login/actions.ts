@@ -1,7 +1,7 @@
 "use server";
 import {cookies} from "next/headers";
 import {redirect} from "next/navigation";
-import {createStudioSession,STUDIO_SESSION_COOKIE,STUDIO_SESSION_SECONDS,verifyStudioCredentials} from "@/lib/studio-access";
+import {createStudioSession,studioReturnPath,STUDIO_SESSION_COOKIE,STUDIO_SESSION_SECONDS,verifyStudioCredentials} from "@/lib/studio-access";
 
 export type SignInState={error:string;username:string};
 export async function signIn(_previous:SignInState,form:FormData):Promise<SignInState>{
@@ -13,5 +13,5 @@ export async function signIn(_previous:SignInState,form:FormData):Promise<SignIn
     return {error:"That username and password don't match. Check both and try again.",username};
   }
   (await cookies()).set(STUDIO_SESSION_COOKIE,createStudioSession(),{httpOnly:true,secure:true,sameSite:"lax",path:"/",maxAge:STUDIO_SESSION_SECONDS});
-  redirect("/studio");
+  redirect(studioReturnPath(field("next")));
 }
