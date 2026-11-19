@@ -1,4 +1,4 @@
-import {createHash,timingSafeEqual} from "node:crypto";
+import {createHash,createHmac,timingSafeEqual} from "node:crypto";
 
 type Environment=Record<string,string|undefined>;
 function localHost(value:string):boolean{
@@ -14,8 +14,29 @@ export function isLocalResultsRequest(request:Request):boolean{
   if(origin){try{const parsed=new URL(origin);if(parsed.host!==host||!["http:","https:"].includes(parsed.protocol))return false;}catch{return false;}}
   return true;
 }
+export const STUDIO_SESSION_COOKIE="studio_session";
+export const STUDIO_SESSION_SECONDS=7*24*3600;
+const digest=(value:string)=>createHash("sha256").update(value).digest();
+const sameText=(a:string,b:string)=>timingSafeEqual(digest(a),digest(b));
+// The cookie holds an expiry and its HMAC, never the password; rotating STUDIO_PASSWORD revokes every session.
+const sign=(expires:string,env:Environment)=>createHmac("sha256",env.STUDIO_PASSWORD??"").update(`promo-studio-session:${expires}`).digest("base64url");
+export function createStudioSession(env:Environment=process.env,now=Date.now()):string{
+  const expires=String(Math.floor(now/1000)+STUDIO_SESSION_SECONDS);return `${expires}.${sign(expires,env)}`;
+}
+export function validStudioSession(value:string,env:Environment=process.env):boolean{
+  const [expires="",signature="",extra]=value.split(".");
+  return extra===undefined&&/^\d{1,12}$/.test(expires)&&Number(expires)>Date.now()/1000&&sameText(signature,sign(expires,env));
+}
+function cookieValue(request:Request,name:string):string{
+  for(const part of (request.headers.get("cookie")??"").slice(0,4096).split(";")){const [key,...value]=part.trim().split("=");if(key===name)return value.join("=");}
+  return "";
+}
+export function verifyStudioCredentials(username:string,password:string,env:Environment=process.env):boolean{
+  if(!hostedStudioConfigured(env))return false;
+  return sameText(username,"studio")&&sameText(password,env.STUDIO_PASSWORD??"");
+}
 export function hostedStudioConfigured(env:Environment=process.env):boolean{
-  try{const origin=new URL(env.STUDIO_ORIGIN??"");return origin.protocol==="https:"&&origin.origin===env.STUDIO_ORIGIN&&!origin.username&&!origin.password&&/^[\x21-\x7e]{24,256}$/.test(env.STUDIO_PASSWORD??"");}catch{return false;}
+  try{const origin=new URL(env.STUDIO_ORIGIN??"");return origin.protocol==="https:"&&origin.origin===env.STUDIO_ORIGIN&&!origin.username&&!origin.password&&/^[\x21-\x7e]{8,256}$/.test(env.STUDIO_PASSWORD??"");}catch{return false;}
 }
 export function studioAccessResponse(request:Request,env:Environment=process.env):Response|null{
   if(env.HOSTED_STUDIO!=="true")return null;
@@ -23,12 +44,14 @@ export function studioAccessResponse(request:Request,env:Environment=process.env
   if(!hostedStudioConfigured(env))return new Response("The hosted studio is not configured.",{status:503,headers});
   const origin=new URL(env.STUDIO_ORIGIN??"");const requestOrigin=request.headers.get("origin");
   const safe=["GET","HEAD"].includes(request.method);const path=new URL(request.url).pathname;
-  const navigation=safe&&(path==="/studio"||path.startsWith("/studio/"))&&request.headers.get("sec-fetch-mode")==="navigate"&&request.headers.get("sec-fetch-dest")==="document";
+  const studioPage=safe&&(path==="/studio"||path.startsWith("/studio/"));
+  const navigation=studioPage&&request.headers.get("sec-fetch-mode")==="navigate"&&request.headers.get("sec-fetch-dest")==="document";
   if((request.headers.get("host")??new URL(request.url).host)!==origin.host||request.headers.get("sec-fetch-site")==="cross-site"&&!navigation||requestOrigin!==null&&requestOrigin!==origin.origin||!safe&&requestOrigin!==origin.origin)return new Response("Open the studio from its configured address.",{status:403,headers});
-  const expected=`Basic ${Buffer.from(`studio:${env.STUDIO_PASSWORD}`).toString("base64")}`;
-  const actual=request.headers.get("authorization")??"";
-  const digest=(value:string)=>createHash("sha256").update(value).digest();
-  if(actual.length>1024||!timingSafeEqual(digest(actual),digest(expected)))return new Response("Sign in to the studio.",{status:401,headers:{...headers,"WWW-Authenticate":'Basic realm="Promo Studio", charset="UTF-8"'}});
+  if(!validStudioSession(cookieValue(request,STUDIO_SESSION_COOKIE),env)){
+    // Includes Link prefetches and client navigations, so they land on /login instead of a bare 401.
+    if(studioPage)return Response.redirect(new URL("/login",origin),307);
+    return new Response("Sign in to the studio.",{status:401,headers});
+  }
   return null;
 }
 export function isStudioRequest(request:Request,env:Environment=process.env):boolean{

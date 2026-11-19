@@ -1,8 +1,10 @@
 # Hosted full studio
 
-The full workspace at https://promos.devyansh.tech/studio uses HTTPS Basic
-authentication. Enter username `studio` and the shared password. Everyone with
-that password has the same access; rotate STUDIO_PASSWORD to revoke it.
+The full workspace at https://promos.devyansh.tech/studio redirects to a sign-in
+page at /login. Enter username `studio` and the shared password. Sign-in sets a
+7-day HttpOnly session cookie holding only an expiry and its HMAC, never the
+password. Everyone with that password has the same access; rotate
+STUDIO_PASSWORD to revoke it and every existing session.
 
 Upload a folder of episode scripts or one UTF-8 `.txt` screenplay in the example
 format. File validation still applies: 256 KiB per script and 2,000 timed events.
@@ -13,7 +15,7 @@ Server configuration:
 
 - HOSTED_STUDIO=true, PUBLIC_DEMO=false
 - STUDIO_ORIGIN=https://promos.devyansh.tech (exact origin, no trailing slash)
-- STUDIO_PASSWORD: randomly generated, at least 24 printable ASCII characters
+- STUDIO_PASSWORD: at least 8 printable ASCII characters, no spaces
 - ANALYSIS_BUDGET_USD=0
 - GEMINI_API_KEY and GEMINI_FREE_PLAN_CONFIRMED=true for a confirmed free project
 - GROQ_API_KEY and GROQ_FREE_PLAN_CONFIRMED=true for a confirmed free account
