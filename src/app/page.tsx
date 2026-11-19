@@ -26,6 +26,11 @@ export default function Home(){
           <p>Turn timestamped screenplays into 20–60 second promo cuts. Compare the opening hook, emotional turn and unresolved ending, with the source beside every suggestion.</p>
           <Link className={styles.primary} href="/studio">Open studio <UiIcon name="arrow-right"/></Link>
         </div>
+        <aside className={styles.judgeAccess} aria-label="Judge access">
+          <strong>Judge access</strong>
+          <span>Username <code>studio</code></span>
+          <span>Password <code>promos.studio</code></span>
+        </aside>
         {candidate&&<DemoEditor candidate={candidate} model={demo.model} show={LANDING_SHOW_TITLE}/>}
       </section>
       <section id="how-it-works" className={styles.workflow} aria-labelledby="workflow-title">

@@ -6,6 +6,9 @@
 .hero h1 em { color:var(--landing-accent); letter-spacing:-.035em; }
 .heroBottom { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:28px; margin-top:24px; }
 .heroBottom>p { max-width:66ch; font-size:1.125rem; line-height:1.65; margin:0; color:var(--muted); }
+.judgeAccess { display:flex; flex-wrap:wrap; align-items:center; gap:10px 24px; margin-top:20px; padding:14px 18px; border:1px solid var(--line); border-radius:6px; background:var(--wood-surface); font-size:.875rem; }
+.judgeAccess span { display:flex; flex-wrap:wrap; align-items:center; gap:8px; color:var(--muted); }
+.judgeAccess code { color:var(--wood); user-select:all; overflow-wrap:anywhere; }
 .primary { border-radius:6px; font-weight:600; min-height:44px; max-width:100%; text-align:left; background:var(--landing-accent); color:#fffdf8; display:inline-flex; align-items:center; justify-content:space-between; gap:24px; padding:14px 20px; font-size:1rem; white-space:normal; border:1px solid var(--landing-accent); transition:background-color var(--duration-fast, 250ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),border-color var(--duration-fast, 250ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)),transform var(--duration-fast, 250ms) var(--ease-smooth-out, cubic-bezier(0.22, 1, 0.36, 1)); }
 .primary:hover { background:#873016; border-color:#873016; }
 .primary svg,.example svg,.footer svg { flex-shrink:0; }
