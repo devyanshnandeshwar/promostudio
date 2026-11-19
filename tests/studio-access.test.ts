@@ -1,5 +1,5 @@
 import {expect,test} from "bun:test";
-import {hostedStudioConfigured,isLocalResultsRequest,isStudioRequest,studioAccessResponse} from "../src/lib/studio-access";
+import {createStudioSession,hostedStudioConfigured,isLocalResultsRequest,isStudioRequest,STUDIO_SESSION_COOKIE,studioAccessResponse,verifyStudioCredentials} from "../src/lib/studio-access";
 import {handleScriptParse} from "../src/lib/upload";
 import {readFile} from "node:fs/promises";
 import {NextRequest} from "next/server";
@@ -8,22 +8,32 @@ import {GET as health} from "../src/app/api/health/route";
 
 const password="synthetic-studio-password-123456789";
 const env={HOSTED_STUDIO:"true",STUDIO_ORIGIN:"https://promos.example",STUDIO_PASSWORD:password};
-const authorization=`Basic ${Buffer.from(`studio:${password}`).toString("base64")}`;
-function request(method="GET",headers:Record<string,string>={}){return new Request("https://promos.example/api/models",{method,headers:{host:"promos.example",authorization,...headers}});}
+const session=`${STUDIO_SESSION_COOKIE}=${createStudioSession(env)}`;
+function request(method="GET",headers:Record<string,string>={}){return new Request("https://promos.example/api/models",{method,headers:{host:"promos.example",cookie:session,...headers}});}
 
 test("hosted studio requires strong server configuration and the shared credentials",()=>{
   expect(hostedStudioConfigured(env)).toBe(true);
-  for(const settings of [{...env,STUDIO_PASSWORD:""},{...env,STUDIO_PASSWORD:"short"},{...env,STUDIO_ORIGIN:"http://promos.example"},{...env,STUDIO_ORIGIN:"https://promos.example/path"}]){
+  for(const settings of [{...env,STUDIO_PASSWORD:""},{...env,STUDIO_PASSWORD:"short"},{...env,STUDIO_PASSWORD:"has space"},{...env,STUDIO_ORIGIN:"http://promos.example"},{...env,STUDIO_ORIGIN:"https://promos.example/path"}]){
     expect(hostedStudioConfigured(settings)).toBe(false);
     expect(isStudioRequest(request(),settings)).toBe(false);
     expect(studioAccessResponse(request(),settings)?.status).toBe(503);
   }
   expect(isStudioRequest(request(),env)).toBe(true);
-  for(const value of ["","Basic invalid",`Basic ${Buffer.from(`other:${password}`).toString("base64")}`,`Basic ${Buffer.from("studio:wrong").toString("base64")}`]){
-    const response=studioAccessResponse(request("GET",{authorization:value}),env);
-    expect(response?.status).toBe(401);expect(response?.headers.get("www-authenticate")).toContain("Basic");
-    expect(isStudioRequest(request("GET",{authorization:value}),env)).toBe(false);
+  const expired=createStudioSession(env,Date.now()-8*24*3600_000);
+  const forged=createStudioSession({...env,STUDIO_PASSWORD:"another-password-123456789"});
+  for(const value of ["",`${STUDIO_SESSION_COOKIE}=`,`${STUDIO_SESSION_COOKIE}=invalid`,`${STUDIO_SESSION_COOKIE}=${expired}`,`${STUDIO_SESSION_COOKIE}=${forged}`]){
+    const response=studioAccessResponse(request("GET",{cookie:value}),env);
+    expect(response?.status).toBe(401);expect(response?.headers.get("www-authenticate")).toBeNull();
+    expect(isStudioRequest(request("GET",{cookie:value}),env)).toBe(false);
   }
+  expect(createStudioSession(env)).not.toContain(password);
+});
+
+test("sign-in accepts only the configured username and password",()=>{
+  expect(verifyStudioCredentials("studio",password,env)).toBe(true);
+  for(const [user,pass] of [["studio","wrong"],["other",password],["",""],["studio",""]] as const)expect(verifyStudioCredentials(user,pass,env)).toBe(false);
+  expect(verifyStudioCredentials("studio","",{...env,STUDIO_PASSWORD:""})).toBe(false);
+  expect(hostedStudioConfigured({...env,STUDIO_PASSWORD:"promos.studio"})).toBe(true);
 });
 
 test("hosted requests require the configured host and same-origin mutations",()=>{
@@ -45,13 +55,14 @@ test("local access stays local and hosted mode cannot fall back to localhost",()
   expect(studioAccessResponse(local,{})).toBeNull();
 });
 
-test("links from chat can open the password-protected studio without allowing cross-site APIs",()=>{
+test("links from chat open the sign-in page without allowing cross-site APIs",()=>{
   const headers={host:"promos.example","sec-fetch-site":"cross-site","sec-fetch-mode":"navigate","sec-fetch-dest":"document"};
   const open=(path:string,extra:Record<string,string>={})=>new Request("https://promos.example"+path,{headers:{...headers,...extra}});
-  expect(studioAccessResponse(open("/studio"),env)?.status).toBe(401);
-  expect(studioAccessResponse(open("/studio",{authorization}),env)).toBeNull();
-  expect(studioAccessResponse(open("/api/results",{authorization}),env)?.status).toBe(403);
-  expect(studioAccessResponse(open("/studio",{authorization,"sec-fetch-dest":"iframe"}),env)?.status).toBe(403);
+  const signIn=studioAccessResponse(open("/studio"),env);
+  expect(signIn?.status).toBe(307);expect(signIn?.headers.get("location")).toBe("https://promos.example/login");
+  expect(studioAccessResponse(open("/studio",{cookie:session}),env)).toBeNull();
+  expect(studioAccessResponse(open("/api/results",{cookie:session}),env)?.status).toBe(403);
+  expect(studioAccessResponse(open("/studio",{cookie:session,"sec-fetch-dest":"iframe"}),env)?.status).toBe(403);
 });
 
 test("authenticated hosted parsing accepts a screenplay beyond the recorded public example",async()=>{
@@ -59,13 +70,13 @@ test("authenticated hosted parsing accepts a screenplay beyond the recorded publ
   Object.assign(process.env,env);
   try{
     const text=await readFile("tests/fixtures/synthetic-episode.txt","utf8");
-    const make=(auth:string)=>{const form=new FormData();form.append("file",new File([text],"my-episode.txt"));return new Request("https://promos.example/api/parse",{method:"POST",headers:{host:"promos.example",origin:env.STUDIO_ORIGIN,authorization:auth},body:form});};
+    const make=(cookie:string)=>{const form=new FormData();form.append("file",new File([text],"my-episode.txt"));return new Request("https://promos.example/api/parse",{method:"POST",headers:{host:"promos.example",origin:env.STUDIO_ORIGIN,cookie},body:form});};
     expect((await handleScriptParse(make(""),30_000)).status).toBe(403);
-    const response=await handleScriptParse(make(authorization),30_000);expect(response.status).toBe(200);
+    const response=await handleScriptParse(make(session),30_000);expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({title:"The Last Signal — Episode 1"});
     for(const path of ["/studio","/api/parse","/api/analyze","/api/models","/api/results","/api/reviews"]){
       expect(proxy(new NextRequest("https://promos.example"+path,{headers:{host:"promos.example"}})).status).toBe(401);
-      expect(proxy(new NextRequest("https://promos.example"+path,{headers:{host:"promos.example",authorization}})).status).toBe(200);
+      expect(proxy(new NextRequest("https://promos.example"+path,{headers:{host:"promos.example",cookie:session}})).status).toBe(200);
     }
     expect(proxy(new NextRequest("https://promos.example/api/health")).status).toBe(200);
     expect(health().status).toBe(200);
