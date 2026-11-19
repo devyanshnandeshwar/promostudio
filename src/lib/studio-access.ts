@@ -35,6 +35,10 @@ export function verifyStudioCredentials(username:string,password:string,env:Envi
   if(!hostedStudioConfigured(env))return false;
   return sameText(username,"studio")&&sameText(password,env.STUDIO_PASSWORD??"");
 }
+// Only same-site studio paths, so the sign-in form can't be used as an open redirect.
+export function studioReturnPath(value:string):string{
+  return /^\/studio(?:[/?][^\\]*)?$/.test(value)&&!value.startsWith("/studio//")?value:"/studio";
+}
 export function hostedStudioConfigured(env:Environment=process.env):boolean{
   try{const origin=new URL(env.STUDIO_ORIGIN??"");return origin.protocol==="https:"&&origin.origin===env.STUDIO_ORIGIN&&!origin.username&&!origin.password&&/^[\x21-\x7e]{8,256}$/.test(env.STUDIO_PASSWORD??"");}catch{return false;}
 }
@@ -49,7 +53,7 @@ export function studioAccessResponse(request:Request,env:Environment=process.env
   if((request.headers.get("host")??new URL(request.url).host)!==origin.host||request.headers.get("sec-fetch-site")==="cross-site"&&!navigation||requestOrigin!==null&&requestOrigin!==origin.origin||!safe&&requestOrigin!==origin.origin)return new Response("Open the studio from its configured address.",{status:403,headers});
   if(!validStudioSession(cookieValue(request,STUDIO_SESSION_COOKIE),env)){
     // Includes Link prefetches and client navigations, so they land on /login instead of a bare 401.
-    if(studioPage)return Response.redirect(new URL("/login",origin),307);
+    if(studioPage){const login=new URL("/login",origin);login.searchParams.set("next",path+new URL(request.url).search);return Response.redirect(login,307);}
     return new Response("Sign in to the studio.",{status:401,headers});
   }
   return null;

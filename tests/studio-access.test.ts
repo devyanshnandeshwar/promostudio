@@ -4,6 +4,7 @@ import {handleScriptParse} from "../src/lib/upload";
 import {readFile} from "node:fs/promises";
 import {NextRequest} from "next/server";
 import {proxy} from "../src/proxy";
+import {studioReturnPath} from "../src/lib/studio-access";
 import {GET as health} from "../src/app/api/health/route";
 
 const password="synthetic-studio-password-123456789";
@@ -59,7 +60,8 @@ test("links from chat open the sign-in page without allowing cross-site APIs",()
   const headers={host:"promos.example","sec-fetch-site":"cross-site","sec-fetch-mode":"navigate","sec-fetch-dest":"document"};
   const open=(path:string,extra:Record<string,string>={})=>new Request("https://promos.example"+path,{headers:{...headers,...extra}});
   const signIn=studioAccessResponse(open("/studio"),env);
-  expect(signIn?.status).toBe(307);expect(signIn?.headers.get("location")).toBe("https://promos.example/login");
+  expect(signIn?.status).toBe(307);expect(signIn?.headers.get("location")).toBe("https://promos.example/login?next=%2Fstudio");
+  expect(studioAccessResponse(open("/studio?run=saved"),env)?.headers.get("location")).toBe("https://promos.example/login?next=%2Fstudio%3Frun%3Dsaved");
   expect(studioAccessResponse(open("/studio",{cookie:session}),env)).toBeNull();
   expect(studioAccessResponse(open("/api/results",{cookie:session}),env)?.status).toBe(403);
   expect(studioAccessResponse(open("/studio",{cookie:session,"sec-fetch-dest":"iframe"}),env)?.status).toBe(403);
@@ -75,7 +77,7 @@ test("authenticated hosted parsing accepts a screenplay beyond the recorded publ
     const response=await handleScriptParse(make(session),30_000);expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({title:"The Last Signal — Episode 1"});
     const prefetch=proxy(new NextRequest("https://promos.example/studio",{headers:{host:"promos.example",rsc:"1","next-router-prefetch":"1"}}));
-    expect(prefetch.status).toBe(307);expect(prefetch.headers.get("location")).toBe("https://promos.example/login");expect(prefetch.headers.get("www-authenticate")).toBeNull();
+    expect(prefetch.status).toBe(307);expect(prefetch.headers.get("location")).toBe("https://promos.example/login?next=%2Fstudio");expect(prefetch.headers.get("www-authenticate")).toBeNull();
     expect(proxy(new NextRequest("https://promos.example/studio",{headers:{host:"promos.example",cookie:session}})).status).toBe(200);
     for(const path of ["/api/parse","/api/analyze","/api/models","/api/results","/api/reviews"]){
       expect(proxy(new NextRequest("https://promos.example"+path,{headers:{host:"promos.example"}})).status).toBe(401);
@@ -87,4 +89,9 @@ test("authenticated hosted parsing accepts a screenplay beyond the recorded publ
     expect(health().status).toBe(503);
     expect(proxy(new NextRequest("https://promos.example/studio")).status).toBe(503);
   }finally{for(const [key,value] of Object.entries(previous)){if(value===undefined)delete process.env[key];else process.env[key]=value;}}
+});
+
+test("sign-in returns only to studio pages",()=>{
+  for(const path of ["/studio","/studio?run=saved","/studio/x"])expect(studioReturnPath(path)).toBe(path);
+  for(const path of ["","https://evil.example","//evil.example","/studioevil","/login","/\\evil.example","/studio\\..\\x"])expect(studioReturnPath(path)).toBe("/studio");
 });
