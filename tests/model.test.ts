@@ -260,15 +260,22 @@ test("successful zero-candidate analysis is distinct from failure and treats scr
 test("standalone assessment sees only the selected interval without synopsis, and can reject a proposal", async () => {
   const episode=parseEpisode(readFileSync(new URL("./fixtures/synthetic-episode.txt",import.meta.url),"utf8"),"synthetic.txt");
   const fixture=readFileSync(new URL("./fixtures/model-responses/valid.json",import.meta.url),"utf8").replace('"fixture"',JSON.stringify(episode.id)).replaceAll('"open"',JSON.stringify(episode.events[0]?.id)).replaceAll('"close"',JSON.stringify(episode.events.at(-1)?.id));
-  let calls=0; let reviewBody="";
+  let calls=0; let reviewBody=""; let generationBody="";
   const {config}=setup(async request=>{
     calls++;
-    if(calls===1) return reply(fixture);
+    if(calls===1) {generationBody=await request.text();return reply(fixture);}
     reviewBody=await request.text();
     return assessmentReply(fixture,{standaloneClarity:1,explanation:"The viewer needs external context.",unsupportedContext:["Unexplained relationship"],unresolved:true,sexualOrSuggestive:true});
   });
   const result=await analyzeEpisode(episode,{storyContext:"SECRET_SYNOPSIS_ONLY"},config);
   expect(calls).toBe(2);
+  for (const body of [generationBody, reviewBody]) {
+    expect(body).toContain("desired outcome");
+    expect(body).toContain("pending consequence");
+    expect(body).toContain("unexplained name");
+  }
+  expect(generationBody).toContain("different reasons to watch");
+  expect(generationBody).toContain("not proof that the show delivers");
   expect(reviewBody).not.toContain("SECRET_SYNOPSIS_ONLY");
   expect(reviewBody).not.toContain("EPISODE LOGLINE");
   expect(result.candidates).toHaveLength(0);
