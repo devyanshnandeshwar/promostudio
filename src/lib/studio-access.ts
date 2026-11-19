@@ -44,10 +44,12 @@ export function studioAccessResponse(request:Request,env:Environment=process.env
   if(!hostedStudioConfigured(env))return new Response("The hosted studio is not configured.",{status:503,headers});
   const origin=new URL(env.STUDIO_ORIGIN??"");const requestOrigin=request.headers.get("origin");
   const safe=["GET","HEAD"].includes(request.method);const path=new URL(request.url).pathname;
-  const navigation=safe&&(path==="/studio"||path.startsWith("/studio/"))&&request.headers.get("sec-fetch-mode")==="navigate"&&request.headers.get("sec-fetch-dest")==="document";
+  const studioPage=safe&&(path==="/studio"||path.startsWith("/studio/"));
+  const navigation=studioPage&&request.headers.get("sec-fetch-mode")==="navigate"&&request.headers.get("sec-fetch-dest")==="document";
   if((request.headers.get("host")??new URL(request.url).host)!==origin.host||request.headers.get("sec-fetch-site")==="cross-site"&&!navigation||requestOrigin!==null&&requestOrigin!==origin.origin||!safe&&requestOrigin!==origin.origin)return new Response("Open the studio from its configured address.",{status:403,headers});
   if(!validStudioSession(cookieValue(request,STUDIO_SESSION_COOKIE),env)){
-    if(navigation)return Response.redirect(new URL("/login",origin),307);
+    // Includes Link prefetches and client navigations, so they land on /login instead of a bare 401.
+    if(studioPage)return Response.redirect(new URL("/login",origin),307);
     return new Response("Sign in to the studio.",{status:401,headers});
   }
   return null;

@@ -74,7 +74,10 @@ test("authenticated hosted parsing accepts a screenplay beyond the recorded publ
     expect((await handleScriptParse(make(""),30_000)).status).toBe(403);
     const response=await handleScriptParse(make(session),30_000);expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({title:"The Last Signal — Episode 1"});
-    for(const path of ["/studio","/api/parse","/api/analyze","/api/models","/api/results","/api/reviews"]){
+    const prefetch=proxy(new NextRequest("https://promos.example/studio",{headers:{host:"promos.example",rsc:"1","next-router-prefetch":"1"}}));
+    expect(prefetch.status).toBe(307);expect(prefetch.headers.get("location")).toBe("https://promos.example/login");expect(prefetch.headers.get("www-authenticate")).toBeNull();
+    expect(proxy(new NextRequest("https://promos.example/studio",{headers:{host:"promos.example",cookie:session}})).status).toBe(200);
+    for(const path of ["/api/parse","/api/analyze","/api/models","/api/results","/api/reviews"]){
       expect(proxy(new NextRequest("https://promos.example"+path,{headers:{host:"promos.example"}})).status).toBe(401);
       expect(proxy(new NextRequest("https://promos.example"+path,{headers:{host:"promos.example",cookie:session}})).status).toBe(200);
     }
