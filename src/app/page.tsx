@@ -43,7 +43,7 @@ export default function Home(){
       <div className={styles.footerMain}>
         <div className={styles.footerAbout}><Link href="/" className="brand" aria-label="Promo Studio home"><span className="brand-mark" aria-hidden="true">p.</span><span>promo<span className="brand-product"> studio</span></span></Link><p>A workspace for finding the moments worth a closer look. Compare script-backed cuts, inspect the evidence and bring your editorial judgment.</p></div>
         <nav aria-label="Explore Promo Studio"><h2>Explore</h2><Link href="/studio">Open studio <UiIcon name="arrow-right"/></Link><a href="#how-it-works">How it works</a><a href="#analysis-process">The analysis process</a></nav>
-        <nav aria-label="Example resources"><h2>Try the example</h2><a href="/examples/broken-soldier-episodes-1-10.zip" download>Download screenplay <UiIcon name="download"/></a><a href="/demo/analysis-outputs.json" download>Recorded AI outputs <UiIcon name="download"/></a><p>Episodes 1–10 of I Married a Broken Soldier. He Was a Duke.</p></nav>
+        <nav aria-label="Example resources"><h2>Try the example</h2><a href="/examples/broken-soldier-episodes-1-10.zip" download>Download screenplay <UiIcon name="download"/></a><a href="/demo/broken-soldier-episodes-1-10-outputs.json" download>Recorded AI outputs (10 episodes) <UiIcon name="download"/></a><p>Episodes 1–10 of I Married a Broken Soldier. He Was a Duke.</p></nav>
       </div>
       <div className={styles.footerBottom}><p>Built for editorial judgment. Every cut needs a human eye.</p><a href="#hero-title">Back to top <UiIcon name="arrow-up"/></a></div>
     </footer>
