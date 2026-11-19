@@ -8,6 +8,15 @@
         "value": "arial",
         "createdAt": "2026-11-16T15:43:13.275Z",
         "reason": "Agent decision: Phase 1 deliberately uses installed system fonts for a dependency-free, offline-capable synthetic app shell; Georgia provides editorial contrast."
+      },
+      {
+        "rule": "layout-transition",
+        "value": "*",
+        "files": [
+          "src/app/globals.css"
+        ],
+        "createdAt": "2026-11-19T06:58:23.679Z",
+        "reason": "Agent: determinate analysis progress bar intentionally animates its percentage fill; reduced-motion rule disables the transition"
       }
     ]
   }

@@ -33,7 +33,7 @@ export function combineResults({showTitle,runId,total,results,failures}:{showTit
   return applyReviews({version:"results-v1",runId,reportId:null,generatedAt:new Date().toISOString(),showTitle,
     rankingStatus:succeeded===total?"final":succeeded===0?"incomplete":"provisional",
     coverage:{total,succeeded,failed:failures.length,pending:Math.max(0,total-succeeded-failures.length)},
-    model:[...new Set(results.map(result=>result.model))].join(", "),promptVersion:results[0]?.promptVersion??"",scoreScale:"1-5",
+    model:[...new Set(results.flatMap(result=>result.model.split(", ")))].join(", "),promptVersion:results[0]?.promptVersion??"",scoreScale:"1-5",
     candidates,failures},[]);
 }
 
