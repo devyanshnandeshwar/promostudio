@@ -15,7 +15,7 @@ export function ScoreboardWorkspace({data:input,source,publicDemo,view,episode,e
   const inspector=useRef<HTMLElement>(null);const scroller=useRef<HTMLDivElement>(null);
   const [reviews,setReviews]=useState<CandidateReview[]>([]);const [reviewer,setReviewer]=useState("");
   const data=useMemo(()=>{const relevant=reviews.filter(review=>input.candidates.some(candidate=>candidate.id===review.candidateId));return relevant.length?applyReviews(input,relevant):input;},[input,reviews]);
-  const choices=data.candidates;const episodes=[...new Map(choices.map(candidate=>[candidate.episodeId,candidate.episodeTitle])).entries()].sort((a,b)=>a[1].localeCompare(b[1]));
+  const choices=data.candidates;const episodes=[...new Map(choices.map(candidate=>[candidate.episodeId,candidate.episodeTitle])).entries()].sort((a,b)=>a[1].localeCompare(b[1],undefined,{numeric:true}));
   const emotions=[...new Set(choices.flatMap(candidate=>candidate.emotionalBeats.map(beat=>beat.characterEmotion)))].sort();
   const visible=choices.filter(candidate=>(view==="all"||candidate.shortlistRank!==null)&&(!episode||candidate.episodeId===episode)&&(!emotion||candidate.emotionalBeats.some(beat=>beat.characterEmotion===emotion))).sort((a,b)=>view==="shortlist"?(a.shortlistRank??99)-(b.shortlistRank??99):b.scoreTotal-a.scoreTotal||a.episodeTitle.localeCompare(b.episodeTitle)||a.segment.startMs-b.segment.startMs||a.id.localeCompare(b.id));
   const selected=visible.find(candidate=>candidate.id===selectedId)??(highlightEpisode?bestClipFor(visible,highlightEpisode):null)??visible[0]??null;const shortlistCount=choices.filter(candidate=>candidate.shortlistRank!==null).length;
