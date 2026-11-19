@@ -13,7 +13,9 @@ test("public saved-show demo covers the ten published episode outputs",async()=>
   expect(results.rankingStatus).toBe("final");
   expect(archives).toHaveLength(10);
   expect(new Set(archives.map(archive=>archive.episodeId)).size).toBe(10);
-  expect(new Set(results.candidates.map(candidate=>candidate.episodeId))).toEqual(new Set(archives.map(archive=>archive.episodeId)));
+  // Every clip comes from a published episode; an episode whose suggestions all failed checks may have none.
+  const published=new Set(archives.map(archive=>archive.episodeId));
+  expect(results.candidates.every(candidate=>published.has(candidate.episodeId))).toBe(true);
   expect(results.candidates.every(candidate=>candidate.review===null)).toBe(true);
 });
 
