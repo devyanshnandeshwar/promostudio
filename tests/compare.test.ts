@@ -37,6 +37,7 @@ test("Gemini sees only source clips, records separate disagreements and preserve
   const result=await compareClips({...fixture,clips:[{episode:fixture.episode,candidate:fixture.candidate}]});
   expect(result.status).toBe("succeeded");const compared=result.results[0];if(compared?.status!=="succeeded") throw new Error("Missing comparison");expect(compared.assessment.scores.hook).toBe(2);expect(compared.scoreDelta).toBe(-3);
   expect(JSON.stringify(fixture.candidate)).toBe(before);const body=JSON.stringify(fixture.requests[0]);expect(body).not.toContain(fixture.candidate.rationale);expect(body).not.toContain("CONTINUITY");
+  expect(body).toContain("desired outcome");expect(body).toContain("pending consequence");expect(body).toContain("unexplained name");
   expect(fixture.requests[0]).toMatchObject({store:false,model:"gemini-3.6-flash"});expect(body).not.toContain("synthetic-gemini-secret");
   const files=await readdir(fixture.outputDirectory);expect(files).toContain("response-0.txt");expect(files).toContain("summary.json");
   expect(compared.assessment.evidenceEventIds).toEqual([fixture.episode.events[0]!.id]);expect(result.usage.totalTokens).toBe(170);

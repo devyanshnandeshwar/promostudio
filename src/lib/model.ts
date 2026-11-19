@@ -11,7 +11,7 @@ export {GEMINI_MODEL} from "./model-options";
 export const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
 // Gemini's OpenAI-compatible endpoint keeps the same request and response envelope.
 export const GEMINI_CHAT_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
-export const PROMPT_VERSION = "promo-v9";
+export const PROMPT_VERSION = "promo-v10";
 export const SCHEMA_VERSION = "promo-v4";
 export const MAX_OUTPUT_TOKENS = 4_096;
 const MAX_STRUCTURED_REPAIRS=2;
