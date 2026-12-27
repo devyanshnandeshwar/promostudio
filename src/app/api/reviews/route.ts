@@ -1,6 +1,6 @@
 import {z} from "zod";
 import {CandidateReviewSchema} from "@/lib/contracts";
-import {loadResults} from "@/lib/results";
+import {loadResults,recordBundleReview} from "@/lib/results";
 import {isStudioRequest} from "@/lib/studio-access";
 import {recordReview} from "@/lib/review";
 import {readShowRun} from "@/lib/show-run";
@@ -24,6 +24,7 @@ export async function POST(request:Request){
   try{
     if(source==="upload"){await recordUploadReview("runs/uploads",runId,review);return Response.json({review},{headers});}
     const directory=process.env.RESULTS_RUN_DIRECTORY;if(!directory)return failure(404,"No saved show is configured.");
+    if(await recordBundleReview(directory,runId,review))return Response.json({review,results:await loadResults(directory)},{headers});
     if((await readShowRun(directory)).id!==runId)return failure(409,"The saved show changed. Refresh before reviewing.");
     await recordReview(directory,review);return Response.json({review,results:await loadResults(directory)},{headers});
   }catch{return failure(409,"The review could not be saved. The analysis must still exist and its source checks must pass.");}

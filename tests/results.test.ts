@@ -1,13 +1,15 @@
 import {afterEach,expect,test} from "bun:test";
-import {readFile,rm,writeFile} from "node:fs/promises";
+import {mkdir,readFile,rm,writeFile} from "node:fs/promises";
+import {randomUUID} from "node:crypto";
 import {join} from "node:path";
 import {createShowFixture} from "./helpers/show-fixture";
-import {runShow} from "../src/lib/show-run";
+import {readAttemptResult,runShow} from "../src/lib/show-run";
 import {loadResults} from "../src/lib/results";
 import {isLocalResultsRequest} from "../src/lib/studio-access";
 import {GET} from "../src/app/api/results/route";
+import {POST} from "../src/app/api/reviews/route";
 import {applyReviews} from "../src/lib/review-results";
-import {formatTimelineTime} from "../src/lib/results-contract";
+import {formatTimelineTime,ResultsSchema} from "../src/lib/results-contract";
 
 const fixtures:Awaited<ReturnType<typeof createShowFixture>>[]=[];
 afterEach(async()=>{for(const fixture of fixtures.splice(0)){fixture.server.stop(true);await rm(fixture.root,{recursive:true,force:true});}});
@@ -28,6 +30,58 @@ test("projects audited saved results with clip-only source, matching selection I
   expect(result.runId).toBe(run.id);expect(result.rankingStatus).toBe("final");expect(result.coverage).toEqual({total:2,succeeded:2,failed:0,pending:0});expect(result.candidates).toHaveLength(2);
   for(const candidate of result.candidates){expect(candidate.shortlistRank).toBeGreaterThan(0);expect(candidate.review).toBeNull();expect(candidate.episodeTitle).toContain("Synthetic Episode");expect(candidate.clipEvents.map((event:{id:string})=>event.id)).toEqual(candidate.sourceEventIds);}
   const json=JSON.stringify(result);expect(json).not.toContain(fixture.root);expect(json).not.toContain("artifactDirectory");expect(json).not.toContain("synthetic-batch-key");expect(json).not.toContain("EPISODE LOGLINE");
+});
+
+test("opens a bundled upload show, preserves source checks and records reviews",async()=>{
+  const fixture=await setup();const run=await runShow(fixture);const original=await loadResults(fixture.outputDirectory);
+  const directory=join(fixture.root,"bundle");await mkdir(join(directory,"episodes"),{recursive:true});
+  const bundle={version:"saved-uploads-v1",runId:randomUUID(),showTitle:"Synthetic Show",createdAt:new Date().toISOString(),episodes:[] as {jobId:string;episodeId:string;sourceHash:string}[]};
+  for(const [index,entry] of run.episodes.entries()){
+    const folder=join(directory,"episodes",String(index+1).padStart(3,"0"));await mkdir(folder);
+    const attempt=entry.attempts[0]!;const analysis=await readAttemptResult(fixture.outputDirectory,index,attempt);
+    const episode=JSON.parse(await readFile(join(analysis.artifactDirectory,"episode.json"),"utf8"));
+    const jobId=randomUUID();bundle.episodes.push({jobId,episodeId:episode.id,sourceHash:episode.sourceHash});
+    await writeFile(join(folder,"job.json"),JSON.stringify({job:{id:jobId,state:"succeeded"}}));
+    await writeFile(join(folder,"episode.json"),JSON.stringify(episode));
+    const results={...original,runId:analysis.runId,showTitle:episode.title,coverage:{total:1,succeeded:1,failed:0,pending:0},candidates:original.candidates.filter(candidate=>candidate.episodeId===episode.id)};
+    await writeFile(join(folder,"outcome.json"),JSON.stringify({status:"succeeded",results,archive:{version:"upload-export-v1",provider:"google",runId:analysis.runId,episodeId:episode.id,model:results.model,promptVersion:results.promptVersion,schemaVersion:"promo-v4",sourceHash:episode.sourceHash,files:[]},error:null}));
+  }
+  await writeFile(join(directory,"bundle.json"),JSON.stringify(bundle));await writeFile(join(directory,"reviews.json"),"[]");
+  const previous=process.env.RESULTS_RUN_DIRECTORY;
+  process.env.RESULTS_RUN_DIRECTORY=directory;
+  try{
+    const resultsRequest=new Request("http://localhost:3000/api/results");
+    const response=await GET(resultsRequest);
+    expect(response.status).toBe(200);
+    const loaded=ResultsSchema.parse(await response.json());
+    expect(loaded.runId).toBe(bundle.runId);
+    expect(loaded.coverage).toEqual({total:2,succeeded:2,failed:0,pending:0});
+    expect(loaded.candidates).toHaveLength(2);
+
+    const id=loaded.candidates[0]!.id;
+    const reviewRequest=(runId:string)=>new Request("http://localhost:3000/api/reviews",{
+      method:"POST",
+      headers:{"content-type":"application/json","origin":"http://localhost:3000"},
+      body:JSON.stringify({source:"saved",runId,candidateId:id,decision:"rejected",reviewer:"Synthetic editor",note:"Source checked."}),
+    });
+    expect((await POST(reviewRequest(randomUUID()))).status).toBe(409);
+    expect((await POST(reviewRequest(bundle.runId))).status).toBe(200);
+
+    const reviewed=ResultsSchema.parse(await (await GET(resultsRequest)).json());
+    expect(reviewed.candidates.find(candidate=>candidate.id===id)).toMatchObject({
+      shortlistRank:null,review:{decision:"rejected"},
+    });
+
+    const path=join(directory,"episodes","001","episode.json");
+    const source=JSON.parse(await readFile(path,"utf8"));
+    source.events[0].text="Tampered";
+    await writeFile(path,JSON.stringify(source));
+    await expect(loadResults(directory)).rejects.toThrow("Saved clip source mismatch");
+    expect((await GET(resultsRequest)).status).toBe(503);
+  }finally{
+    if(previous===undefined)delete process.env.RESULTS_RUN_DIRECTORY;
+    else process.env.RESULTS_RUN_DIRECTORY=previous;
+  }
 });
 
 test("failed coverage stays provisional; pending work never acquires a final ranking",async()=>{
