@@ -154,12 +154,6 @@ promostudio/
 
 The current scores describe editorial judgments about the script. Finished footage, editor agreement, and advertising performance require separate validation.
 
-## Team
-
-| Name | Role | GitHub |
-| --- | --- | --- |
-| Devyansh Nandeshwar | Product and development | [devyanshnandeshwar](https://github.com/devyanshnandeshwar) |
-
 ## Contributing
 
 If you have repository access, make changes on a branch, run `bun run verify`, and open a pull request with the behavior you checked. Use synthetic screenplays in tests and keep private scripts, provider keys, and run artifacts out of commits.
