@@ -1,5 +1,7 @@
 # Public demo deployment
 
+> This document records the original public-demo rollout. For the current password-protected Render deployment, see the [hosted studio setup](hosted-studio.md) and [CI guide](cicd.md). For a local preview with recorded data, use the [README setup](../README.md#installation).
+
 The user selected **public demo data only** for Phase 7. The supplied show, private source folder and its run artifacts remain on this computer. This is a separate deployment scope from the eventual assignment evaluator journey.
 
 ## What is public
@@ -16,7 +18,6 @@ The user selected **public demo data only** for Phase 7. The supplied show, priv
 2. Run the following from a terminal. The explicit file list includes the public invented data; `.env.local`, supplied scripts, `runs/` and `output/` are excluded. Never force-add ignored files.
 
 ```bash
-cd /home/devyansh/projects/kukuai
 git branch -M main
 git add .dockerignore .env.example .gitignore Dockerfile render.yaml package.json bun.lock next-env.d.ts next.config.ts postcss.config.mjs tsconfig.json src public scripts tests e2e README.md PRODUCT.md DESIGN.md docs
 git diff --cached --name-only
