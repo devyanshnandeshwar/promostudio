@@ -108,7 +108,7 @@ For live analysis, copy [`.env.example`](.env.example) to `.env.local` if you do
 | `GEMINI_API_KEY`, `GEMINI_FREE_PLAN_CONFIRMED=true` | For Gemini in the studio or the free CLI workflow. Confirm the project is on Free Tier before setting the flag. |
 | `GROQ_API_KEY`, `GROQ_FREE_PLAN_CONFIRMED=true` | For Groq in the studio. Confirm the account is on the Free Plan first. |
 | `OPENROUTER_API_KEY` | For eligible OpenRouter free models in the studio. |
-| `RESULTS_RUN_DIRECTORY` | To open an existing local run at `/studio?run=saved`. |
+| `RESULTS_RUN_DIRECTORY` | To open an existing CLI show run or saved upload bundle at `/studio?run=saved`. |
 
 For provider recovery or HTTPS hosting, see [Gemini keys and recovery](docs/gemini-keys.md) and the [hosted studio setup](docs/hosted-studio.md).
 

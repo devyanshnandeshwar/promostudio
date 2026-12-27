@@ -14,6 +14,14 @@ The leaderboard updates after each successful episode and reports actual coverag
 
 Set `RESULTS_RUN_DIRECTORY` to an audited local run and open [the saved-run view](http://127.0.0.1:3000/studio?run=saved) to review without an inference call. An unset path shows an empty state in local mode. The hosted studio uses the bundled ten-episode run when its saved-run path is unset. See the [hosted studio setup](hosted-studio.md).
 
+## Reopen a saved upload bundle
+
+Set `RESULTS_RUN_DIRECTORY` to the bundle directory and open [the saved-run view](http://127.0.0.1:3000/studio?run=saved). The studio reads the original saved results and rebuilds the shortlist without an inference call.
+
+A `saved-uploads-v1` bundle contains a `bundle.json` manifest and a `reviews.json` array at its root. The manifest lists completed uploads in order using their job IDs, episode IDs, and source hashes. Each entry has a numbered directory such as `episodes/001/` containing the saved `job.json`, `episode.json`, and `outcome.json`. Initialize `reviews.json` to `[]` for a bundle without existing editorial decisions.
+
+The server checks the saved episode identities and clip evidence before showing results. New decisions are appended to the bundle's review file. Keep the bundle in a private, writable directory outside deployed assets.
+
 ## Configure browser analysis
 
 Set `ANALYSIS_BUDGET_USD=0` and configure at least one free provider in `.env.local`. For Gemini or Groq, confirm the relevant project or account is on the free tier before setting its confirmation flag. The web selector also offers compatible OpenRouter `:free` text models. It checks structured output support, context and output capacity, pricing, and reasoning requirements. The server rechecks pricing before sending the script and disables OpenRouter's automatic provider fallback. See the [environment variables](../README.md#environment-variables) and [Gemini keys and recovery](gemini-keys.md).
